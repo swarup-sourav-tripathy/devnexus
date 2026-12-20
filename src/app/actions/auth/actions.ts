@@ -19,10 +19,7 @@ import {
 
 import { usernameSchema } from "@/validation/common.validation";
 
-// ==========================================
 // HELPER FUNCTIONS
-// ==========================================
-
 function formString(formData: FormData, key: string): string {
   const value = formData.get(key);
 
@@ -48,10 +45,8 @@ function isRateLimited(error: { status?: number; code?: string }) {
   );
 }
 
-// ==========================================
-// PROFILE INITIALIZATION
-// ==========================================
 
+// PROFILE INITIALIZATION
 async function ensureProfile(user: User) {
   if (!user.email_confirmed_at) {
     throw new Error("Email verification required");
@@ -122,10 +117,7 @@ async function ensureProfile(user: User) {
   throw new Error("Unable to initialize profile");
 }
 
-// ==========================================
 // COMPLETE AUTHENTICATION
-// ==========================================
-
 async function completeAuthentication(
   supabase: Awaited<ReturnType<typeof createClient>>,
   user: User | null,
@@ -165,10 +157,8 @@ async function completeAuthentication(
   }
 }
 
-// ==========================================
-// SIGNUP
-// ==========================================
 
+// SIGNUP
 export async function signup(formData: FormData) {
   const parsed = signUpSchema.safeParse({
     username: formString(formData, "username"),
@@ -247,10 +237,7 @@ export async function signup(formData: FormData) {
   };
 }
 
-// ==========================================
 // VERIFY SIGNUP EMAIL OTP
-// ==========================================
-
 export async function verifyEmailOtp(formData: FormData) {
   const parsed = emailOtpSchema.safeParse({
     email: formString(formData, "email"),
@@ -288,10 +275,7 @@ export async function verifyEmailOtp(formData: FormData) {
   );
 }
 
-// ==========================================
 // RESEND SIGNUP OTP
-// ==========================================
-
 export async function resendOtp(formData: FormData) {
   const parsed = emailSentSchema.safeParse({
     email: formString(formData, "email"),
@@ -326,10 +310,7 @@ export async function resendOtp(formData: FormData) {
   };
 }
 
-// ==========================================
 // LOGIN
-// ==========================================
-
 export async function login(formData: FormData) {
   const parsed = signInSchema.safeParse({
     email: formString(formData, "email"),
@@ -359,10 +340,7 @@ export async function login(formData: FormData) {
   return completeAuthentication(supabase, data.user, "Login successful.");
 }
 
-// ==========================================
 // FORGOT PASSWORD
-// ==========================================
-
 export async function resetPassword(formData: FormData) {
   const parsed = emailSentSchema.safeParse({
     email: formString(formData, "email"),
@@ -414,10 +392,7 @@ export async function resetPassword(formData: FormData) {
   };
 }
 
-// ==========================================
 // UPDATE PASSWORD
-// ==========================================
-
 export async function updatePassword(formData: FormData) {
   const parsed = passwordUpdateSchema.safeParse({
     password: formString(formData, "password"),
@@ -467,10 +442,7 @@ export async function updatePassword(formData: FormData) {
   };
 }
 
-// ==========================================
 // LOGOUT
-// ==========================================
-
 export async function logout() {
   const supabase = await createClient();
 
