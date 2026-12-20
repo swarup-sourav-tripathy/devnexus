@@ -64,6 +64,7 @@ export const emailOtpSchema = z
   })
   .strict();
 
+export type EmailOtpInput = z.infer<typeof emailOtpSchema>;
 export type SignInInput = z.infer<typeof signInSchema>;
 export type SignUpInput = z.infer<typeof signUpSchema>;
 export type SignUpWithConfirmationInput = z.infer<
