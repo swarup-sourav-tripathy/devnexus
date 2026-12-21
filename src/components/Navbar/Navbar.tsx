@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { ModeToggle } from '../Toggle'
 // import { createClient } from '@/utils/supabase/client'
-import { logout } from '@/app/actions/auth/actions'
+import { logout } from '@/app/server/auth/actions'
 import { useToast } from '../ui/use-toast'
 import { ToastAction } from '../ui/toast'
 import { useRouter } from 'next/navigation'

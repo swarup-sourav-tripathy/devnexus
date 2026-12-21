@@ -22,7 +22,7 @@ import { Input } from "@/components/ui/input"
 import { useToast } from "@/components/ui/use-toast"
 import { ToastAction } from "@/components/ui/toast"
 import { useRouter } from "next/navigation"
-import { resetPassword } from "@/app/actions/auth/actions"
+import { resetPassword } from "@/app/server/auth/actions"
 
 const ForgetPwd = () => {
     const router = useRouter()

@@ -23,7 +23,7 @@ import { Input } from "@/components/ui/input"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { signUpSchemaType, signInSchemaType, signInSchema, signUpSchema } from "@/validation/schemaValidation"
-import { login, signup } from "@/app/actions/auth/actions"
+import { login, signup } from "@/app/server/auth/actions"
 
 import Image from "next/image"
 import { useTheme } from "next-themes"

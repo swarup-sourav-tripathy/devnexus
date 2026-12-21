@@ -22,7 +22,7 @@ import { Input } from "@/components/ui/input"
 import { useToast } from "@/components/ui/use-toast"
 import { ToastAction } from "@/components/ui/toast"
 import { useRouter } from "next/navigation"
-import { updatePassword } from "@/app/actions/auth/actions"
+import { updatePassword } from "@/app/server/auth/actions"
 import { useSearchParams } from "next/navigation"
 
 function UpdatePwd() {
