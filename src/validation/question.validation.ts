@@ -28,6 +28,16 @@ export const updateQuestionSchema = createQuestionSchema
     message: "Provide at least one field to update",
   });
 
+const attachmentsAllowed = (input: { imageIds?: string[] }) => !input.imageIds?.length;
+export const communityCreateQuestionSchema = createQuestionSchema.refine(attachmentsAllowed, {
+  message: "Image attachments are currently unavailable", path: ["imageIds"],
+});
+export const communityUpdateQuestionSchema = updateQuestionSchema.refine(attachmentsAllowed, {
+  message: "Image attachments are currently unavailable", path: ["imageIds"],
+});
+
+export const questionSortSchema = z.enum(["newest", "popular", "unanswered"]);
+
 // For explicitly saving/reading an unfinished draft, not publishing it.
 export const questionDraftSchema = z
   .object({
@@ -41,9 +51,18 @@ export const questionFiltersSchema = paginationSchema
   .extend({
     tag: tagSchema.optional(),
     authorId: idSchema.optional(),
-    sort: z.enum(["newest", "popular", "unanswered"]).optional(),
+    sort: questionSortSchema.optional(),
   })
   .strict();
+
+export const questionCursorSchema = z.object({
+  id: idSchema,
+  createdAt: z.string().datetime({ precision: 6 }),
+  votes: z.number().int().min(-2147483648).max(2147483647),
+  sort: questionSortSchema,
+  tag: tagSchema.optional(),
+  authorId: idSchema.optional(),
+}).strict();
 
 export const voteQuestionSchema = z
   .object({
@@ -54,6 +73,9 @@ export const voteQuestionSchema = z
 export type CreateQuestionInput = z.infer<typeof createQuestionSchema>;
 export type UpdateQuestionInput = z.infer<typeof updateQuestionSchema>;
 export type QuestionDraftInput = z.infer<typeof questionDraftSchema>;
+export type QuestionFiltersInput = z.infer<typeof questionFiltersSchema>;
+export type QuestionCursorInput = z.infer<typeof questionCursorSchema>;
+export type VoteQuestionInput = z.infer<typeof voteQuestionSchema>;
 export type publishQuestionSchemaType = CreateQuestionInput;
 export type updateQuestionSchemaType = UpdateQuestionInput;
 

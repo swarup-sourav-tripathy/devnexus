@@ -1,6 +1,9 @@
 "use client";
 
-import { useApiMutation } from "@/hooks/query-helpers";
+import {
+  useApiMutation,
+} from "@/hooks/query-helpers";
+
 import {
   createPost,
   updatePost,
@@ -9,17 +12,49 @@ import {
 } from "@/services/post.service";
 
 export const useCreatePost = () =>
-  useApiMutation(createPost, ["posts", "feed", "profiles", "search"]);
+  useApiMutation(
+    createPost,
+    [
+      "posts",
+      "tags",
+      "feed",
+      "profiles",
+      "search",
+    ],
+  );
+
 export const useUpdatePost = () =>
-  useApiMutation(updatePost, ["posts", "feed", "bookmarks", "search"]);
+  useApiMutation(
+    updatePost,
+    [
+      "posts",
+      "tags",
+      "feed",
+      "bookmarks",
+      "search",
+    ],
+  );
+
 export const useDeletePost = () =>
-  useApiMutation(deletePost, [
-    "posts",
-    "feed",
-    "comments",
-    "bookmarks",
-    "profiles",
-    "search",
-  ]);
+  useApiMutation(
+    deletePost,
+    [
+      "posts",
+      "feed",
+      "comments",
+      "bookmarks",
+      "profiles",
+      "search",
+    ],
+  );
+
 export const useLikePost = () =>
-  useApiMutation(likePost, ["posts", "feed", "bookmarks", "search"]);
+  useApiMutation(
+    likePost,
+    [
+      "posts",
+      "feed",
+      "bookmarks",
+      "search",
+    ],
+  );

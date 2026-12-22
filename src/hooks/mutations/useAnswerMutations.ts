@@ -1,6 +1,8 @@
 "use client";
 
-import { useApiMutation } from "@/hooks/query-helpers";
+import {
+  useApiMutation,
+} from "@/hooks/query-helpers";
 
 import {
   updateAnswer,
@@ -10,31 +12,48 @@ import {
 } from "@/services/answer.service";
 
 export const useUpdateAnswer = () =>
-  useApiMutation(updateAnswer, [
-    "answers",
-    "questions",
-    "feed",
-    "search",
-  ]);
+  useApiMutation(
+    updateAnswer,
+    [
+      "answers",
+      "questions",
+      "feed",
+      "search",
+    ],
+  );
 
 export const useDeleteAnswer = () =>
-  useApiMutation(deleteAnswer, [
-    "answers",
-    "questions",
-    "comments",
-    "feed",
-    "search",
-  ]);
+  useApiMutation(
+    deleteAnswer,
+    [
+      "answers",
+      "questions",
+      "comments",
+      "feed",
+      "profiles",
+      "search",
+    ],
+  );
 
 export const useAcceptAnswer = () =>
-  useApiMutation(acceptAnswer, [
-    "answers",
-    "questions",
-    "search",
-  ]);
+  useApiMutation(
+    acceptAnswer,
+    [
+      "answers",
+      "questions",
+      "feed",
+      "search",
+      "bookmarks",
+    ],
+  );
 
 export const useVoteAnswer = () =>
-  useApiMutation(voteAnswer, [
-    "answers",
-    "questions",
-  ]);
+  useApiMutation(
+    voteAnswer,
+    [
+      "answers",
+      "questions",
+      "feed",
+      "search",
+    ],
+  );

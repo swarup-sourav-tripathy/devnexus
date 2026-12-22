@@ -8,7 +8,6 @@ import {
 import type {
   Answer,
   AnswerInput,
-  UpdateAnswerInput,
   Page,
   Pagination,
   VoteResult,
@@ -17,40 +16,52 @@ import type {
 export const getAnswers = (
   questionId: string,
   params: Pagination = {},
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ) =>
   api<Page<Answer>>(
     apiPath(
       `/api/questions/${idPath(questionId)}/answers`,
-      params
+      params,
     ),
-    { signal }
+    { signal },
   );
 
 export const createAnswer = ({
   questionId,
-  ...input
-}: AnswerInput) =>
+  content,
+  imageIds,
+}: {
+  questionId: string;
+} & AnswerInput) =>
   api<Answer>(
     `/api/questions/${idPath(questionId)}/answers`,
-    json("POST", input)
+    json("POST", {
+      content,
+      imageIds,
+    }),
   );
 
-// Omitted imageIds: preserve existing images.
-// Empty imageIds: remove all existing attachments.
 export const updateAnswer = ({
   id,
-  ...input
-}: UpdateAnswerInput & { id: string }) =>
+  content,
+  imageIds,
+}: {
+  id: string;
+} & Partial<AnswerInput>) =>
   api<Answer>(
     `/api/answers/${idPath(id)}`,
-    json("PATCH", input)
+    json("PATCH", {
+      content,
+      imageIds,
+    }),
   );
 
-export const deleteAnswer = (id: string) =>
+export const deleteAnswer = (
+  id: string,
+) =>
   api<void>(
     `/api/answers/${idPath(id)}`,
-    json("DELETE")
+    json("DELETE"),
   );
 
 export const acceptAnswer = ({
@@ -62,7 +73,9 @@ export const acceptAnswer = ({
 }) =>
   api<Answer>(
     `/api/answers/${idPath(id)}/accept`,
-    json("PUT", { accepted })
+    json("PUT", {
+      accepted,
+    }),
   );
 
 export const voteAnswer = ({
@@ -74,5 +87,7 @@ export const voteAnswer = ({
 }) =>
   api<VoteResult>(
     `/api/answers/${idPath(id)}/vote`,
-    json("PUT", { vote })
+    json("PUT", {
+      vote,
+    }),
   );

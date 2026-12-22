@@ -18,6 +18,8 @@ type QueryOptions = {
   refetchOnMount?: boolean;
   refetchOnReconnect?: boolean;
   retry?: boolean;
+  refetchInterval?: number | false;
+  refetchIntervalInBackground?: boolean;
 };
 export function useApiQuery<T>(
   key: readonly unknown[],

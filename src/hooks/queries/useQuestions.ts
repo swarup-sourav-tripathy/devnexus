@@ -8,11 +8,10 @@ export const useQuestions = (filters: QuestionFilters = {}) =>
   useApiQuery(
     ["questions", "list", filters],
     (signal) => getQuestions(filters, signal),
-    { authRequired: false },
   );
 export const useQuestion = (id: string) =>
   useApiQuery(
     ["questions", "detail", id],
     (signal) => getQuestionById(id, signal),
-    { authRequired: false, enabled: Boolean(id) },
+    { enabled: Boolean(id) },
   );

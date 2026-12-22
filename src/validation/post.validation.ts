@@ -12,47 +12,76 @@ import {
   uniqueIdsSchema,
 } from "./common.validation";
 
-import { postCategorySchema } from "./content.validation";
+const categorySchema = z.enum([
+  "discussion",
+  "suggestion",
+]);
 
 export const createPostSchema = z
   .object({
-    title: requiredText(VALIDATION_LIMITS.postTitle),
-
+    category: categorySchema,
+    title: requiredText(
+      VALIDATION_LIMITS.postTitle,
+    ),
     content: contentSchema(
-      VALIDATION_LIMITS.postContent
+      VALIDATION_LIMITS.postContent,
     ),
-
-    category: postCategorySchema,
-
     tags: tagsSchema(
-      VALIDATION_LIMITS.questionTags
+      VALIDATION_LIMITS.questionTags,
     ),
-
     imageIds: uniqueIdsSchema(10).optional(),
   })
   .strict();
 
-export const updatePostSchema = createPostSchema
-  .partial()
-  .refine(hasPatch, {
+export const updatePostSchema =
+  createPostSchema.partial().refine(hasPatch, {
     message: "Provide at least one field to update",
   });
 
-export const postDraftSchema = z
+const attachmentsAllowed = (input: {
+  imageIds?: string[];
+}) => !input.imageIds?.length;
+
+export const communityCreatePostSchema =
+  createPostSchema.refine(attachmentsAllowed, {
+    message: "Image attachments are currently unavailable",
+    path: ["imageIds"],
+  });
+
+export const communityUpdatePostSchema =
+  updatePostSchema.refine(attachmentsAllowed, {
+    message: "Image attachments are currently unavailable",
+    path: ["imageIds"],
+  });
+
+export const postSortSchema = z.enum([
+  "newest",
+  "popular",
+]);
+
+export const postFiltersSchema = paginationSchema
+  .extend({
+    authorId: idSchema.optional(),
+    tag: tagSchema.optional(),
+    category: categorySchema.optional(),
+    sort: postSortSchema.optional(),
+  })
+  .strict();
+
+export const postCursorSchema = z
   .object({
-    title: z.string().max(VALIDATION_LIMITS.postTitle),
-
-    content: z
-      .string()
-      .max(VALIDATION_LIMITS.postContent),
-
-    category: postCategorySchema,
-
-    tags: tagsSchema(
-      VALIDATION_LIMITS.questionTags
-    ),
-
-    imageIds: uniqueIdsSchema(10).optional(),
+    id: idSchema,
+    createdAt: z.string().datetime({
+      precision: 6,
+    }),
+    likeCount: z.number()
+      .int()
+      .min(0)
+      .max(2147483647),
+    sort: postSortSchema,
+    authorId: idSchema.optional(),
+    tag: tagSchema.optional(),
+    category: categorySchema.optional(),
   })
   .strict();
 
@@ -62,24 +91,18 @@ export const likePostSchema = z
   })
   .strict();
 
-export const postFiltersSchema = paginationSchema
-  .extend({
-    authorId: idSchema.optional(),
-
-    tag: tagSchema.optional(),
-
-    category: postCategorySchema.optional(),
-  })
-  .strict();
-
 export type CreatePostInput = z.infer<
   typeof createPostSchema
 >;
-
 export type UpdatePostInput = z.infer<
   typeof updatePostSchema
 >;
-
-export type PostDraftInput = z.infer<
-  typeof postDraftSchema
+export type PostFiltersInput = z.infer<
+  typeof postFiltersSchema
+>;
+export type PostCursorInput = z.infer<
+  typeof postCursorSchema
+>;
+export type LikePostInput = z.infer<
+  typeof likePostSchema
 >;

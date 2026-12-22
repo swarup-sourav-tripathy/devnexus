@@ -1,74 +1,61 @@
 "use client";
 
-import { useApiQuery } from "@/hooks/query-helpers";
+import {
+  useApiQuery,
+} from "@/hooks/query-helpers";
 
 import {
   getComments,
-  getCommentReplies,
 } from "@/services/comment.service";
 
 import type {
   CommentTarget,
   CommentFilters,
-  Pagination,
 } from "@/types/api";
 
 export const useComments = (
   target: CommentTarget,
-  filters: CommentFilters = {}
+  filters: CommentFilters = {},
 ) =>
   useApiQuery(
     ["comments", target, filters],
-
     (signal) =>
       getComments(
         target,
         filters,
-        signal
+        signal,
       ),
-
     {
-      authRequired: false,
-
-      enabled:
-        Boolean(target.targetId) &&
-        (
-          filters.parentCommentId === undefined ||
-          Boolean(filters.parentCommentId)
-        ),
-    }
+      enabled: Boolean(target.targetId),
+    },
   );
 
-export const useCommentReplies = (
+export const useReplies = (
   target: CommentTarget,
   parentCommentId: string,
-  params: Pagination = {},
-  enabled = true
+  filters: CommentFilters = {},
 ) =>
   useApiQuery(
     [
       "comments",
-      target,
-      {
-        ...params,
-        parentCommentId,
-      },
+      "replies",
+      target.targetType,
+      target.targetId,
+      parentCommentId,
+      filters,
     ],
-
     (signal) =>
-      getCommentReplies(
+      getComments(
         target,
-        parentCommentId,
-        params,
-        signal
+        {
+          ...filters,
+          parentCommentId,
+        },
+        signal,
       ),
-
     {
-      authRequired: false,
-
       enabled:
-        enabled &&
         Boolean(target.targetId) &&
         Boolean(parentCommentId),
-    }
+    },
   );

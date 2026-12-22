@@ -9,7 +9,7 @@ import {
 
 import type {
   PostFilters,
-} from "@/services/post.service";
+} from "@/types/api";
 
 export const usePosts = (
   filters: PostFilters = {}
@@ -17,9 +17,6 @@ export const usePosts = (
   useApiQuery(
     ["posts", "list", filters],
     (signal) => getPosts(filters, signal),
-    {
-      authRequired: false,
-    }
   );
 
 export const usePost = (id: string) =>
@@ -27,7 +24,6 @@ export const usePost = (id: string) =>
     ["posts", "detail", id],
     (signal) => getPost(id, signal),
     {
-      authRequired: false,
       enabled: Boolean(id),
     }
   );

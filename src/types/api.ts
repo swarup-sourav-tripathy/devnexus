@@ -62,14 +62,18 @@ export interface FollowResult {
 
 export interface Question {
   id: Id;
+  contentType: "doubt";
   authorId: Id;
   title: string;
   description: string;
   tags: string[];
   imageUrls: string[];
+  imageIds: Id[];
   votes: number;
   views: number;
   answerCount: number;
+  commentCount: number;
+  acceptedAnswerId: Id | null;
   viewerVote: -1 | 0 | 1;
   bookmarked: boolean;
   createdAt: string;
@@ -89,13 +93,17 @@ export interface QuestionFilters extends Pagination {
   sort?: "newest" | "popular" | "unanswered";
 }
 
+export interface QuestionViewResult { views: number }
+
 export interface Post {
   id: Id;
+  category: PostCategory;
+  contentType: PostCategory;
   authorId: Id;
   title: string;
   content: string;
-  category: PostCategory;
   tags: string[];
+  imageIds: Id[];
   imageUrls: string[];
   likeCount: number;
   commentCount: number;
@@ -113,6 +121,13 @@ export interface PostInput {
   imageIds?: Id[];
 }
 
+export interface PostFilters extends Pagination {
+  authorId?: Id;
+  tag?: string;
+  category?: PostCategory;
+  sort?: "newest" | "popular";
+}
+
 export type ContentTarget = { targetType: "question" | "post"; targetId: Id };
 
 export interface Answer {
@@ -125,14 +140,16 @@ export interface Answer {
   imageUrls: string[];
 
   accepted: boolean;
+  acceptedAt: string | null;
   votes: number;
+  viewerVote: -1 | 0 | 1;
+  commentCount: number;
 
   createdAt: string;
   updatedAt: string;
 }
 
 export interface AnswerInput {
-  questionId: Id;
   content: string;
   imageIds?: Id[];
 }
@@ -149,7 +166,7 @@ export interface Comment {
 
   targetId: Id;
 
-  targetType: "post" | "question" | "answer";
+  targetType: "question" | "answer" | "post";
 
   parentCommentId: Id | null;
 
@@ -166,6 +183,8 @@ export interface CommentTarget {
   targetType: Comment["targetType"];
 
   targetId: Id;
+
+  parentCommentId?: Id | null;
 }
 
 export interface CommentInput extends CommentTarget {
@@ -174,12 +193,8 @@ export interface CommentInput extends CommentTarget {
   parentCommentId?: Id | null;
 }
 
-export interface UpdateCommentInput {
-  content: string;
-}
-
 export interface CommentFilters extends Pagination {
-  parentCommentId?: Id;
+  parentCommentId?: Id | null;
 }
 
 export interface VoteResult {
@@ -189,40 +204,109 @@ export interface VoteResult {
 
 export interface Bookmark extends ContentTarget {
   id: Id;
-  createdAt: string;
-}
-
-export interface FeedItem {
-  id: Id;
-  targetType: "question" | "post";
-  targetId: Id;
+  authorId: Id;
+  title: string;
   contentType: ContentType;
   createdAt: string;
 }
 
+export interface BookmarkFilters extends Pagination {
+  contentType?: ContentType | "all";
+}
+
+export interface BookmarkInput extends ContentTarget {
+  bookmarked: boolean;
+}
+
+export interface BookmarkResult {
+  bookmarked: boolean;
+}
+
+export type FeedScope =
+  | "personalized"
+  | "discover";
+
+export type FeedContentType =
+  | ContentType
+  | "all";
+
+export type FeedAuthor = Pick<
+  Profile,
+  "id" | "username" | "displayName" | "avatarUrl"
+>;
+
+interface BaseFeedItem {
+  id: Id;
+  targetId: Id;
+  createdAt: string;
+  author: FeedAuthor;
+}
+
+export type FeedItem =
+  | (
+      BaseFeedItem & {
+        targetType: "question";
+        contentType: "doubt";
+        data: Question;
+      }
+    )
+  | (
+      BaseFeedItem & {
+        targetType: "post";
+        contentType: PostCategory;
+        data: Post;
+      }
+    );
+
 export interface FeedFilters extends Pagination {
-  contentType?: ContentType;
+  contentType?: FeedContentType;
+  scope?: FeedScope;
+}
+
+export interface NotificationActor {
+  id: Id;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
 }
 
 export interface Notification {
   id: Id;
+  actorId: Id | null;
+  actor: NotificationActor | null;
+  kind: string;
   message: string;
+  link: string | null;
   read: boolean;
+  readAt: string | null;
   createdAt: string;
+}
+
+export interface NotificationFilters extends Pagination {
+  status?: "all" | "unread" | "read";
+}
+
+export interface NotificationUnreadCount {
+  unreadCount: number;
 }
 
 export interface SearchParams extends Pagination {
   q: string;
   mode: "keyword" | "semantic" | "hybrid";
   tag?: string;
-  contentType?: ContentType;
+  contentType?: ContentType | "all";
 }
 
 export interface SearchResult extends ContentTarget {
+  contentType: ContentType;
+  authorId: Id;
   title: string;
   excerpt: string;
   tags: string[];
-  contentType: ContentType;
+  matchedAnswerId: Id | null;
+  score: number;
+  bookmarked: boolean;
+  createdAt: string;
 }
 
 export interface DriveItem {

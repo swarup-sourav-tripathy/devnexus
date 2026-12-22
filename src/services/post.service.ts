@@ -9,16 +9,10 @@ import type {
   Post,
   PostInput,
   Page,
-  Pagination,
+  PostFilters,
 } from "@/types/api";
 
-import type { PostCategory } from "@/types/content";
-
-export interface PostFilters extends Pagination {
-  authorId?: string;
-  tag?: string;
-  category?: PostCategory;
-}
+export type { PostFilters } from "@/types/api";
 
 export const getPosts = (
   filters: PostFilters = {},

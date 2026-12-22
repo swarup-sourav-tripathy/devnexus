@@ -18,6 +18,9 @@ import {
 } from "@/validation/schema.validation";
 
 import { usernameSchema } from "@/validation/common.validation";
+import {
+  enqueueInitialProfileSync,
+} from "@/app/server/jobs/profile-sync";
 
 // HELPER FUNCTIONS
 function formString(formData: FormData, key: string): string {
@@ -88,29 +91,38 @@ async function ensureProfile(user: User) {
   ];
 
   for (const username of new Set(candidates)) {
-    const [createdProfile] = await db
-      .insert(profiles)
-      .values({
-        id: user.id,
-        username,
-        displayName: preferredUsername,
-      })
-      .onConflictDoNothing()
-      .returning({
-        id: profiles.id,
-        username: profiles.username,
-        displayName: profiles.displayName,
-      });
+    const profile = await db.transaction(async (tx) => {
+      await tx
+        .insert(profiles)
+        .values({
+          id: user.id,
+          username,
+          displayName: preferredUsername,
+        })
+        .onConflictDoNothing();
 
-    if (createdProfile) {
-      return createdProfile;
-    }
+      const [createdOrExistingProfile] = await tx
+        .select({
+          id: profiles.id,
+          username: profiles.username,
+          displayName: profiles.displayName,
+        })
+        .from(profiles)
+        .where(eq(profiles.id, user.id))
+        .limit(1);
 
-    // Another request might already have created the profile.
-    const concurrentProfile = await findProfile();
+      if (createdOrExistingProfile) {
+        await enqueueInitialProfileSync(
+          tx,
+          createdOrExistingProfile.id,
+        );
+      }
 
-    if (concurrentProfile) {
-      return concurrentProfile;
+      return createdOrExistingProfile;
+    });
+
+    if (profile) {
+      return profile;
     }
   }
 

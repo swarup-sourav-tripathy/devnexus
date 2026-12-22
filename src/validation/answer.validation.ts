@@ -4,18 +4,20 @@ import {
   VALIDATION_LIMITS,
   contentSchema,
   idSchema,
-  uniqueIdsSchema,
   hasPatch,
+  paginationSchema,
+  uniqueIdsSchema,
 } from "./common.validation";
 
-import { voteQuestionSchema } from "./question.validation";
+import {
+  voteQuestionSchema,
+} from "./question.validation";
 
 export const createAnswerSchema = z
   .object({
     content: contentSchema(
-      VALIDATION_LIMITS.answerContent
+      VALIDATION_LIMITS.answerContent,
     ),
-
     imageIds: uniqueIdsSchema(10).optional(),
   })
   .strict();
@@ -30,15 +32,21 @@ export const updateAnswerSchema =
     message: "Provide at least one field to update",
   });
 
-export const answerDraftSchema = z
-  .object({
-    content: z
-      .string()
-      .max(VALIDATION_LIMITS.answerContent),
+const attachmentsAllowed = (input: {
+  imageIds?: string[];
+}) => !input.imageIds?.length;
 
-    imageIds: uniqueIdsSchema(10).optional(),
-  })
-  .strict();
+export const communityCreateAnswerSchema =
+  createAnswerSchema.refine(attachmentsAllowed, {
+    message: "Image attachments are currently unavailable",
+    path: ["imageIds"],
+  });
+
+export const communityUpdateAnswerSchema =
+  updateAnswerSchema.refine(attachmentsAllowed, {
+    message: "Image attachments are currently unavailable",
+    path: ["imageIds"],
+  });
 
 export const acceptAnswerSchema = z
   .object({
@@ -46,16 +54,45 @@ export const acceptAnswerSchema = z
   })
   .strict();
 
-export const voteAnswerSchema = voteQuestionSchema;
+export const voteAnswerSchema =
+  voteQuestionSchema;
 
+export const answerFiltersSchema =
+  paginationSchema;
+
+export const answerCursorSchema = z
+  .object({
+    id: idSchema,
+    questionId: idSchema,
+    accepted: z.boolean(),
+    votes: z.number()
+      .int()
+      .min(-2147483648)
+      .max(2147483647),
+    createdAt: z.string().datetime({
+      precision: 6,
+    }),
+  })
+  .strict();
+
+export type CreateAnswerBody = z.infer<
+  typeof createAnswerSchema
+>;
 export type CreateAnswerInput = z.infer<
   typeof createAnswerInputSchema
 >;
-
 export type UpdateAnswerInput = z.infer<
   typeof updateAnswerSchema
 >;
-
-export type AnswerDraftInput = z.infer<
-  typeof answerDraftSchema
+export type AcceptAnswerInput = z.infer<
+  typeof acceptAnswerSchema
+>;
+export type VoteAnswerInput = z.infer<
+  typeof voteAnswerSchema
+>;
+export type AnswerFiltersInput = z.infer<
+  typeof answerFiltersSchema
+>;
+export type AnswerCursorInput = z.infer<
+  typeof answerCursorSchema
 >;

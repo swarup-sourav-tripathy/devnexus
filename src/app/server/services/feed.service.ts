@@ -1,0 +1,447 @@
+import "server-only";
+
+import { eq, inArray } from "drizzle-orm";
+import { z } from "zod";
+
+import { db } from "@/db";
+
+import {
+  profiles,
+  profileTags,
+  follows,
+} from "@/db/schema";
+
+import type {
+  FeedItem,
+  FeedAuthor,
+  FeedScope,
+  FeedContentType,
+  Page,
+} from "@/types/api";
+
+import type {
+  FeedQueryInput,
+} from "@/validation/feed.validation";
+
+import { ApiError } from "@/app/server/utils/api-error";
+
+import {
+  DEFAULT_PAGE_SIZE,
+} from "@/app/server/utils/pagination";
+
+import {
+  encodeFeedCursor,
+  decodeFeedCursor,
+} from "@/app/server/utils/feed-cursor";
+
+import {
+  getStreamTimeline,
+  type StreamTimelineInput,
+} from "@/app/server/integrations/stream/timeline";
+
+import { findQuestionsByIds } from "./question.service";
+import { findPostsByIds } from "./post.service";
+
+const MAX_PAGE_SCAN = 4;
+
+const uuidSchema = z.string().uuid();
+
+type StreamActivity = Awaited<
+  ReturnType<typeof getStreamTimeline>
+>["activities"][number];
+
+type ActivityReference = {
+  id: string;
+  targetType: "question" | "post";
+  targetId: string;
+};
+
+// Ensure the authenticated user has an application profile.
+async function ensureFeedProfile(userId: string) {
+  const [profile] = await db
+    .select({
+      id: profiles.id,
+    })
+    .from(profiles)
+    .where(eq(profiles.id, userId))
+    .limit(1);
+
+  if (!profile) {
+    throw new ApiError(
+      404,
+      "Your profile was not found",
+      "PROFILE_NOT_FOUND",
+    );
+  }
+}
+
+// Users without interests or follows receive
+// the community discovery feed.
+async function resolveFeedScope(
+  userId: string,
+  requestedScope: FeedScope,
+): Promise<FeedScope> {
+  if (requestedScope === "discover") {
+    return "discover";
+  }
+
+  const [following, interests] =
+    await Promise.all([
+      db
+        .select({
+          id: follows.followingId,
+        })
+        .from(follows)
+        .where(eq(follows.followerId, userId))
+        .limit(1),
+
+      db
+        .select({
+          id: profileTags.tagId,
+        })
+        .from(profileTags)
+        .where(eq(profileTags.userId, userId))
+        .limit(1),
+    ]);
+
+  return following.length || interests.length
+    ? "personalized"
+    : "discover";
+}
+
+// Convert the deterministic Stream activity ID
+// into an authoritative database reference.
+function parseActivityReference(
+  activity: StreamActivity,
+): ActivityReference | null {
+  const match = /^(question|post)_(.+)$/.exec(
+    activity.id,
+  );
+
+  if (!match) {
+    return null;
+  }
+
+  const parsed = uuidSchema.safeParse(match[2]);
+
+  if (!parsed.success) {
+    return null;
+  }
+
+  return {
+    id: activity.id,
+
+    targetType:
+      match[1] === "question"
+        ? "question"
+        : "post",
+
+    targetId: parsed.data,
+  };
+}
+
+async function hydrateFeed(
+  activities: StreamActivity[],
+  viewerId: string,
+  contentType: FeedContentType,
+): Promise<FeedItem[]> {
+  const references: ActivityReference[] = [];
+
+  const seen = new Set<string>();
+
+  for (const activity of activities) {
+    const reference =
+      parseActivityReference(activity);
+
+    if (!reference || seen.has(reference.id)) {
+      continue;
+    }
+
+    seen.add(reference.id);
+
+    references.push(reference);
+  }
+
+  const questionIds = references
+    .filter(
+      (reference) =>
+        reference.targetType === "question",
+    )
+    .map((reference) => reference.targetId);
+
+  const postIds = references
+    .filter(
+      (reference) =>
+        reference.targetType === "post",
+    )
+    .map((reference) => reference.targetId);
+
+  // Fetch current content and engagement in batches.
+  const [questionRows, postRows] =
+    await Promise.all([
+      findQuestionsByIds(
+        questionIds,
+        viewerId,
+      ),
+
+      findPostsByIds(
+        postIds,
+        viewerId,
+      ),
+    ]);
+
+  const questionMap = new Map(
+    questionRows.map((question) => [
+      question.id,
+      question,
+    ]),
+  );
+
+  const postMap = new Map(
+    postRows.map((post) => [
+      post.id,
+      post,
+    ]),
+  );
+
+  const authorIds = [
+    ...new Set([
+      ...questionRows.map(
+        (question) => question.authorId,
+      ),
+
+      ...postRows.map(
+        (post) => post.authorId,
+      ),
+    ]),
+  ];
+
+  const authors: FeedAuthor[] =
+    authorIds.length
+      ? await db
+          .select({
+            id: profiles.id,
+            username: profiles.username,
+            displayName: profiles.displayName,
+            avatarUrl: profiles.avatarUrl,
+          })
+          .from(profiles)
+          .where(
+            inArray(profiles.id, authorIds),
+          )
+      : [];
+
+  const authorMap = new Map(
+    authors.map((author) => [
+      author.id,
+      author,
+    ]),
+  );
+
+  const items: FeedItem[] = [];
+
+  // Preserve the ordering provided by Stream.
+  for (const reference of references) {
+    if (reference.targetType === "question") {
+      const question = questionMap.get(
+        reference.targetId,
+      );
+
+      // PostgreSQL is authoritative.
+      // Ignore stale Stream activities.
+      if (!question) {
+        continue;
+      }
+
+      if (
+        contentType !== "all" &&
+        contentType !== "doubt"
+      ) {
+        continue;
+      }
+
+      const author = authorMap.get(
+        question.authorId,
+      );
+
+      if (!author) {
+        continue;
+      }
+
+      items.push({
+        id: reference.id,
+        targetType: "question",
+        targetId: question.id,
+        contentType: "doubt",
+        createdAt: question.createdAt,
+        author,
+        data: question,
+      });
+
+      continue;
+    }
+
+    const post = postMap.get(
+      reference.targetId,
+    );
+
+    if (!post) {
+      continue;
+    }
+
+    // A discussion may have been changed into
+    // a suggestion before Stream is synchronized.
+    if (
+      contentType !== "all" &&
+      post.category !== contentType
+    ) {
+      continue;
+    }
+
+    const author = authorMap.get(
+      post.authorId,
+    );
+
+    if (!author) {
+      continue;
+    }
+
+    items.push({
+      id: reference.id,
+      targetType: "post",
+      targetId: post.id,
+      contentType: post.category,
+      createdAt: post.createdAt,
+      author,
+      data: post,
+    });
+  }
+
+  return items;
+}
+
+async function readStreamPage(
+  input: StreamTimelineInput,
+) {
+  try {
+    return await getStreamTimeline(input);
+  } catch {
+    throw new ApiError(
+      503,
+      "Feed is temporarily unavailable",
+      "FEED_UNAVAILABLE",
+    );
+  }
+}
+
+export async function listFeed(
+  userId: string,
+  filters: FeedQueryInput,
+): Promise<Page<FeedItem>> {
+  await ensureFeedProfile(userId);
+
+  const limit =
+    filters.limit ?? DEFAULT_PAGE_SIZE;
+
+  const contentType =
+    filters.contentType ?? "all";
+
+  const requestedScope =
+    filters.scope ?? "personalized";
+
+  const savedCursor = filters.cursor
+    ? decodeFeedCursor(filters.cursor)
+    : null;
+
+  if (
+    savedCursor &&
+    (
+      savedCursor.userId !== userId ||
+      savedCursor.contentType !== contentType ||
+      savedCursor.requestedScope !== requestedScope ||
+      savedCursor.limit !== limit
+    )
+  ) {
+    throw new ApiError(
+      400,
+      "Cursor does not match the current feed filters",
+      "INVALID_CURSOR",
+    );
+  }
+
+  // Retain the original resolved scope across pages.
+  const resolvedScope =
+    savedCursor?.resolvedScope ??
+    await resolveFeedScope(
+      userId,
+      requestedScope,
+    );
+
+  let providerCursor =
+    savedCursor?.providerCursor;
+
+  let items: FeedItem[] = [];
+
+  let nextProviderCursor: string | null = null;
+
+  // Skip empty pages caused by deleted or stale
+  // activities, with a bounded number of attempts.
+  for (
+    let attempt = 0;
+    attempt < MAX_PAGE_SCAN;
+    attempt++
+  ) {
+    const page = await readStreamPage({
+      userId,
+      contentType,
+      scope: resolvedScope,
+      limit,
+      cursor: providerCursor,
+    });
+
+    items = await hydrateFeed(
+      page.activities,
+      userId,
+      contentType,
+    );
+
+    nextProviderCursor =
+      page.nextCursor || null;
+
+    if (
+      nextProviderCursor &&
+      nextProviderCursor === providerCursor
+    ) {
+      throw new ApiError(
+        503,
+        "Feed pagination is temporarily unavailable",
+        "FEED_CURSOR_ERROR",
+      );
+    }
+
+    if (
+      items.length > 0 ||
+      !nextProviderCursor
+    ) {
+      break;
+    }
+
+    providerCursor = nextProviderCursor;
+  }
+
+  return {
+    items,
+
+    nextCursor: nextProviderCursor
+      ? encodeFeedCursor({
+          version: 1,
+          userId,
+          contentType,
+          requestedScope,
+          resolvedScope,
+          limit,
+          providerCursor: nextProviderCursor,
+        })
+      : null,
+  };
+}
