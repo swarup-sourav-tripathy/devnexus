@@ -15,6 +15,13 @@
       "when": 1797273893560,
       "tag": "0001_add_nested_comments",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798216046862,
+      "tag": "0002_add_reposts",
+      "breakpoints": true
     }
   ]
 }

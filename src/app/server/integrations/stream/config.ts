@@ -30,6 +30,10 @@ export const streamActivityId = (
   contentId: string,
 ) => `${entity}_${contentId}`;
 
+export const streamRepostActivityId = (
+  repostId: string,
+) => `repost_${repostId}`;
+
 export const streamContentFilter = (
   contentType: "doubt" | "discussion" | "suggestion",
 ) => `type:${contentType}`;

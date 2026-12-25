@@ -10,6 +10,7 @@ import {
 import { validate } from "@/app/server/utils/validation";
 
 import { profileParamsSchema } from "@/validation/user.validation";
+import { limitUserRequest } from "@/app/server/utils/rate-limit";
 
 type RouteContext = {
   params: Promise<{
@@ -23,6 +24,13 @@ export async function GET(
 ) {
   try {
     const user = await requireUser();
+
+    const blocked = await limitUserRequest(
+      user.id,
+      "read",
+    );
+
+    if (blocked) return blocked;
 
     const { id } = validate(
       profileParamsSchema,

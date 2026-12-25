@@ -11,6 +11,7 @@ import {
   questionTags,
   posts,
   postTags,
+  reposts,
 } from "@/db/schema";
 
 import { syncStreamUser } from "../integrations/stream/user";
@@ -23,7 +24,11 @@ import {
 import {
   syncStreamActivity,
   deleteStreamActivity,
+  syncStreamRepostActivity,
+  streamActivityExists,
 } from "../integrations/stream/activity";
+
+import type { ContentType } from "@/types/content";
 
 import type { OutboxJob } from "./outbox.processor";
 
@@ -58,6 +63,16 @@ const streamJobSchema = z.discriminatedUnion("kind", [
     payload: z.object({
       postId: uuidSchema,
       authorId: uuidSchema,
+    }),
+  }),
+
+  z.object({
+    kind: z.literal("stream.repost.sync"),
+    payload: z.object({
+      repostId: uuidSchema,
+      userId: uuidSchema,
+      targetType: z.enum(["question", "post"]),
+      targetId: uuidSchema,
     }),
   }),
 ]);
@@ -261,6 +276,133 @@ async function handlePostSync(
   });
 }
 
+async function handleRepostSync(payload: {
+  repostId: string;
+  userId: string;
+  targetType: "question" | "post";
+  targetId: string;
+}) {
+  const [repost] = await db
+    .select()
+    .from(reposts)
+    .where(eq(reposts.id, payload.repostId))
+    .limit(1);
+
+  if (!repost) {
+    await syncStreamRepostActivity({
+      ...payload,
+      active: false,
+    });
+
+    return;
+  }
+
+  const targetType = repost.questionId
+    ? "question"
+    : "post";
+
+  const targetId = repost.questionId ?? repost.postId;
+
+  if (
+    !targetId ||
+    repost.userId !== payload.userId ||
+    targetType !== payload.targetType ||
+    targetId !== payload.targetId
+  ) {
+    throw new InvalidStreamJobError(
+      "Repost payload does not match database record",
+    );
+  }
+
+  const identity = {
+    repostId: repost.id,
+    userId: repost.userId,
+    targetType,
+    targetId,
+  } as const;
+
+  const reposterExists = await syncProfileIdentity(
+    repost.userId,
+  );
+
+  if (!reposterExists) {
+    await syncStreamRepostActivity({
+      ...identity,
+      active: false,
+    });
+
+    return;
+  }
+
+  let contentType: ContentType;
+  let authorId: string;
+
+  if (targetType === "question") {
+    const [question] = await db
+      .select({
+        id: questions.id,
+        authorId: questions.authorId,
+      })
+      .from(questions)
+      .where(eq(questions.id, targetId))
+      .limit(1);
+
+    if (!question) {
+      await syncStreamRepostActivity({
+        ...identity,
+        active: false,
+      });
+
+      return;
+    }
+
+    contentType = "doubt";
+    authorId = question.authorId;
+  } else {
+    const [post] = await db
+      .select({
+        id: posts.id,
+        authorId: posts.authorId,
+        category: posts.category,
+      })
+      .from(posts)
+      .where(eq(posts.id, targetId))
+      .limit(1);
+
+    if (!post) {
+      await syncStreamRepostActivity({
+        ...identity,
+        active: false,
+      });
+
+      return;
+    }
+
+    contentType = post.category;
+    authorId = post.authorId;
+  }
+
+  const parentExists = await streamActivityExists(
+    targetType,
+    targetId,
+  );
+
+  if (!parentExists) {
+    if (targetType === "question") {
+      await handleQuestionSync(targetId, authorId);
+    } else {
+      await handlePostSync(targetId, authorId);
+    }
+  }
+
+  await syncStreamRepostActivity({
+    ...identity,
+    active: true,
+    contentType,
+    createdAt: repost.createdAt,
+  });
+}
+
 export async function processStreamJob(
   job: OutboxJob,
 ) {
@@ -302,6 +444,10 @@ export async function processStreamJob(
         event.payload.postId,
         event.payload.authorId,
       );
+      break;
+
+    case "stream.repost.sync":
+      await handleRepostSync(event.payload);
       break;
   }
 }

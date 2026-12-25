@@ -23,6 +23,7 @@ import {
 import {
   communityUpdatePostSchema,
 } from "@/validation/post.validation";
+import { limitUserRequest } from "@/app/server/utils/rate-limit";
 
 type RouteContext = {
   params: Promise<{
@@ -36,6 +37,14 @@ export async function GET(
 ) {
   try {
     const user = await requireUser();
+
+    const blocked = await limitUserRequest(
+      user.id,
+      "read",
+    );
+
+    if (blocked) return blocked;
+
     const { id } = validate(idParamsSchema, await context.params);
     const post = await findPostById(id, user.id);
     return apiResponse(post);
@@ -50,6 +59,14 @@ export async function PATCH(
 ) {
   try {
     const user = await requireUser();
+
+    const blocked = await limitUserRequest(
+      user.id,
+      "contentManage",
+    );
+
+    if (blocked) return blocked;
+
     const { id } = validate(idParamsSchema, await context.params);
     const input = await validateBody(request, communityUpdatePostSchema);
     const post = await updatePost(id, user.id, input);
@@ -65,6 +82,14 @@ export async function DELETE(
 ) {
   try {
     const user = await requireUser();
+
+    const blocked = await limitUserRequest(
+      user.id,
+      "contentManage",
+    );
+
+    if (blocked) return blocked;
+
     const { id } = validate(idParamsSchema, await context.params);
     await deletePost(id, user.id);
     return new Response(null, { status: 204 });

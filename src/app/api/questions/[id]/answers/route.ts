@@ -26,6 +26,7 @@ import {
   answerFiltersSchema,
   communityCreateAnswerSchema,
 } from "@/validation/answer.validation";
+import { limitUserRequest } from "@/app/server/utils/rate-limit";
 
 type RouteContext = {
   params: Promise<{
@@ -39,6 +40,11 @@ export async function GET(
 ) {
   try {
     const user = await requireUser();
+    const blocked = await limitUserRequest(
+      user.id,
+      "read",
+    );
+    if (blocked) return blocked;
     const { id } = validate(idParamsSchema, await context.params);
     const filters = validateQuery(request, answerFiltersSchema);
     const answers = await listAnswers(id, user.id, filters);
@@ -54,6 +60,11 @@ export async function POST(
 ) {
   try {
     const user = await requireUser();
+    const blocked = await limitUserRequest(
+      user.id,
+      "answerCreate",
+    );
+    if (blocked) return blocked;
     const { id } = validate(idParamsSchema, await context.params);
     const input = await validateBody(request, communityCreateAnswerSchema);
     const answer = await createAnswer(id, user.id, input);

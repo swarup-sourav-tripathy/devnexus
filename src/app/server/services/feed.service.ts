@@ -9,11 +9,13 @@ import {
   profiles,
   profileTags,
   follows,
+  reposts,
 } from "@/db/schema";
 
 import type {
   FeedItem,
   FeedAuthor,
+  FeedRepost,
   FeedScope,
   FeedContentType,
   Page,
@@ -52,8 +54,17 @@ type StreamActivity = Awaited<
 
 type ActivityReference = {
   id: string;
+  entity: "question" | "post" | "repost";
+  entityId: string;
+};
+
+type RepostRow = typeof reposts.$inferSelect;
+
+type ContentReference = {
+  id: string;
   targetType: "question" | "post";
   targetId: string;
+  repost: RepostRow | null;
 };
 
 // Ensure the authenticated user has an application profile.
@@ -114,7 +125,7 @@ async function resolveFeedScope(
 function parseActivityReference(
   activity: StreamActivity,
 ): ActivityReference | null {
-  const match = /^(question|post)_(.+)$/.exec(
+  const match = /^(question|post|repost)_(.+)$/.exec(
     activity.id,
   );
 
@@ -131,12 +142,8 @@ function parseActivityReference(
   return {
     id: activity.id,
 
-    targetType:
-      match[1] === "question"
-        ? "question"
-        : "post",
-
-    targetId: parsed.data,
+    entity: match[1] as ActivityReference["entity"],
+    entityId: parsed.data,
   };
 }
 
@@ -145,7 +152,7 @@ async function hydrateFeed(
   viewerId: string,
   contentType: FeedContentType,
 ): Promise<FeedItem[]> {
-  const references: ActivityReference[] = [];
+  const activityReferences: ActivityReference[] = [];
 
   const seen = new Set<string>();
 
@@ -159,21 +166,68 @@ async function hydrateFeed(
 
     seen.add(reference.id);
 
-    references.push(reference);
+    activityReferences.push(reference);
+  }
+
+  const repostIds = [
+    ...new Set(
+      activityReferences
+        .filter((reference) => reference.entity === "repost")
+        .map((reference) => reference.entityId),
+    ),
+  ];
+
+  const repostRows = repostIds.length
+    ? await db
+        .select()
+        .from(reposts)
+        .where(inArray(reposts.id, repostIds))
+    : [];
+
+  const repostMap = new Map(
+    repostRows.map((repost) => [repost.id, repost]),
+  );
+
+  const references: ContentReference[] = [];
+
+  for (const reference of activityReferences) {
+    if (reference.entity !== "repost") {
+      references.push({
+        id: reference.id,
+        targetType: reference.entity,
+        targetId: reference.entityId,
+        repost: null,
+      });
+
+      continue;
+    }
+
+    const repost = repostMap.get(reference.entityId);
+
+    if (!repost) {
+      continue;
+    }
+
+    const targetId = repost.questionId ?? repost.postId;
+
+    if (!targetId) {
+      continue;
+    }
+
+    references.push({
+      id: reference.id,
+      targetType: repost.questionId ? "question" : "post",
+      targetId,
+      repost,
+    });
   }
 
   const questionIds = references
-    .filter(
-      (reference) =>
-        reference.targetType === "question",
-    )
+    .filter((reference) => reference.targetType === "question")
     .map((reference) => reference.targetId);
 
   const postIds = references
-    .filter(
-      (reference) =>
-        reference.targetType === "post",
-    )
+    .filter((reference) => reference.targetType === "post")
     .map((reference) => reference.targetId);
 
   // Fetch current content and engagement in batches.
@@ -213,6 +267,10 @@ async function hydrateFeed(
       ...postRows.map(
         (post) => post.authorId,
       ),
+
+      ...repostRows.map(
+        (repost) => repost.userId,
+      ),
     ]),
   ];
 
@@ -242,6 +300,24 @@ async function hydrateFeed(
 
   // Preserve the ordering provided by Stream.
   for (const reference of references) {
+    let repostInfo: FeedRepost | null = null;
+
+    if (reference.repost) {
+      const reposter = authorMap.get(
+        reference.repost.userId,
+      );
+
+      if (!reposter) {
+        continue;
+      }
+
+      repostInfo = {
+        id: reference.repost.id,
+        user: reposter,
+        createdAt: reference.repost.createdAt.toISOString(),
+      };
+    }
+
     if (reference.targetType === "question") {
       const question = questionMap.get(
         reference.targetId,
@@ -273,8 +349,9 @@ async function hydrateFeed(
         targetType: "question",
         targetId: question.id,
         contentType: "doubt",
-        createdAt: question.createdAt,
+        createdAt: repostInfo?.createdAt ?? question.createdAt,
         author,
+        repost: repostInfo,
         data: question,
       });
 
@@ -311,8 +388,9 @@ async function hydrateFeed(
       targetType: "post",
       targetId: post.id,
       contentType: post.category,
-      createdAt: post.createdAt,
+      createdAt: repostInfo?.createdAt ?? post.createdAt,
       author,
+      repost: repostInfo,
       data: post,
     });
   }

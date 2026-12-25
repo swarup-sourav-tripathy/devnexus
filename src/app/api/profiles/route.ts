@@ -14,10 +14,18 @@ import {
 import {
   profileListQuerySchema,
 } from "@/validation/user.validation";
+import { limitUserRequest } from "@/app/server/utils/rate-limit";
 
 export async function GET(request: Request) {
   try {
     const user = await requireUser();
+
+    const blocked = await limitUserRequest(
+      user.id,
+      "search",
+    );
+
+    if (blocked) return blocked;
 
     const filters = validateQuery(
       request,

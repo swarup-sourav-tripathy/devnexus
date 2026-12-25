@@ -3,6 +3,7 @@ import { profiles } from "./profiles";
 import { tags, profileTags } from "./tags";
 import { questions, questionTags } from "./questions";
 import { posts, postTags } from "./posts";
+import { reposts } from "./reposts";
 import { answers } from "./answers";
 import { comments } from "./comments";
 import {
@@ -51,6 +52,7 @@ export const profilesRelations = relations(profiles, ({ many }) => ({
   profileTags: many(profileTags),
   questions: many(questions),
   posts: many(posts),
+  reposts: many(reposts),
   answers: many(answers),
   comments: many(comments),
   questionVotes: many(questionVotes),
@@ -87,6 +89,7 @@ export const questionsRelations = relations(questions, ({ many, one }) => ({
   comments: many(comments),
   votes: many(questionVotes),
   bookmarks: many(bookmarks),
+  reposts: many(reposts),
   images: many(questionImages),
   embeddings: many(communityEmbeddings),
 }));
@@ -108,6 +111,7 @@ export const postsRelations = relations(posts, ({ many, one }) => ({
   comments: many(comments),
   likes: many(postLikes),
   bookmarks: many(bookmarks),
+  reposts: many(reposts),
   images: many(postImages),
   embeddings: many(communityEmbeddings),
 }));
@@ -245,6 +249,26 @@ export const bookmarksRelations = relations(bookmarks, ({ one }) => ({
   }),
   post: one(posts, { fields: [bookmarks.postId], references: [posts.id] }),
 }));
+
+export const repostsRelations = relations(
+  reposts,
+  ({ one }) => ({
+    user: one(profiles, {
+      fields: [reposts.userId],
+      references: [profiles.id],
+    }),
+
+    question: one(questions, {
+      fields: [reposts.questionId],
+      references: [questions.id],
+    }),
+
+    post: one(posts, {
+      fields: [reposts.postId],
+      references: [posts.id],
+    }),
+  }),
+);
 
 export const followsRelations = relations(follows, ({ one }) => ({
   follower: one(profiles, {

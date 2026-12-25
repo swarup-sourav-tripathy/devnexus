@@ -10,6 +10,7 @@ import {
   questions,
   posts,
   follows,
+  reposts,
   outboxJobs,
 } from "../src/db/schema";
 
@@ -55,6 +56,19 @@ async function backfillStream() {
         followingId: follows.followingId,
       })
       .from(follows);
+
+    const repostRows = await tx
+      .select({
+        id: reposts.id,
+        userId: reposts.userId,
+        questionId: reposts.questionId,
+        postId: reposts.postId,
+      })
+      .from(reposts)
+      .orderBy(
+        reposts.createdAt,
+        reposts.id,
+      );
 
     const jobs: JobInsert[] = [];
     const initialTime = Date.now();
@@ -120,6 +134,31 @@ async function backfillStream() {
       );
     }
 
+    // Synchronize existing reposts after original content.
+    for (const repost of repostRows) {
+      const targetId =
+        repost.questionId ?? repost.postId;
+
+      if (!targetId) {
+        throw new Error(
+          `Invalid repost target: ${repost.id}`,
+        );
+      }
+
+      enqueue(
+        "stream.repost.sync",
+        repost.id,
+        {
+          repostId: repost.id,
+          userId: repost.userId,
+          targetType: repost.questionId
+            ? "question"
+            : "post",
+          targetId,
+        },
+      );
+    }
+
     // 3. Synchronize existing follow relationships.
     for (const follow of followRows) {
       enqueue(
@@ -136,6 +175,7 @@ async function backfillStream() {
       profiles: profileRows.length,
       questions: questionRows.length,
       posts: postRows.length,
+      reposts: repostRows.length,
       follows: followRows.length,
       totalJobs: jobs.length,
     };

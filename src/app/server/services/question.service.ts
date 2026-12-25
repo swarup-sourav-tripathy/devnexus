@@ -13,6 +13,7 @@ import {
   questionImages,
   questionTags,
   questionVotes,
+  reposts,
   questions,
   tags,
 } from "@/db/schema";
@@ -32,6 +33,9 @@ import type {
   QuestionViewResult,
   VoteResult,
 } from "@/types/api";
+import {
+  enqueueRepostCleanupForTarget,
+} from "@/app/server/jobs/repost-sync";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const score = sql<number>`
@@ -112,6 +116,21 @@ function selection(viewerId: string) {
       WHERE ${bookmarks.questionId} = ${questions.id} 
       AND ${bookmarks.userId} = ${viewerId}
       )`,
+    repostCount: sql<number>`
+      (
+        SELECT COUNT(*)::int
+        FROM ${reposts}
+        WHERE ${reposts.questionId} = ${questions.id}
+      )
+    `,
+    reposted: sql<boolean>`
+      EXISTS (
+        SELECT 1
+        FROM ${reposts}
+        WHERE ${reposts.questionId} = ${questions.id}
+        AND ${reposts.userId} = ${viewerId}
+      )
+    `,
   };
 }
 
@@ -342,6 +361,11 @@ export async function deleteQuestion(
         "You are not authorized to modify this question",
         "QUESTION_FORBIDDEN",
       );
+    await enqueueRepostCleanupForTarget(
+      tx,
+      "question",
+      id,
+    );
     await tx.delete(questions).where(eq(questions.id, id));
     await syncJob(tx, id, q.authorId);
   });

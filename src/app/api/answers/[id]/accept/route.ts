@@ -23,6 +23,7 @@ import {
 import {
   acceptAnswerSchema,
 } from "@/validation/answer.validation";
+import { limitUserRequest } from "@/app/server/utils/rate-limit";
 
 type RouteContext = {
   params: Promise<{
@@ -36,6 +37,11 @@ export async function PUT(
 ) {
   try {
     const user = await requireUser();
+    const blocked = await limitUserRequest(
+      user.id,
+      "answerManage",
+    );
+    if (blocked) return blocked;
     const { id } = validate(idParamsSchema, await context.params);
     const { accepted } = await validateBody(request, acceptAnswerSchema);
     const answer = await setAnswerAccepted(id, user.id, accepted);

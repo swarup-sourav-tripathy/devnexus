@@ -5,6 +5,7 @@ import { getStreamClient } from "./client";
 import {
   STREAM_MAX_ACTIVITY_FEEDS,
   streamActivityId,
+  streamRepostActivityId,
   streamUserFeed,
   streamTimelineFeed,
   streamCommunityFeed,
@@ -169,5 +170,152 @@ export async function deleteStreamActivity(
     }
 
     throw error;
+  }
+}
+
+type StreamRepostIdentity = {
+  repostId: string;
+  userId: string;
+  targetType: "question" | "post";
+  targetId: string;
+};
+
+export type StreamRepostActivityInput =
+  StreamRepostIdentity &
+    (
+      | {
+          active: false;
+        }
+      | {
+          active: true;
+          contentType: ContentType;
+          createdAt: Date;
+        }
+    );
+
+async function getStreamActivityIfExists(id: string) {
+  const client = getStreamClient();
+
+  try {
+    const response = await client.feeds.getActivity({ id });
+
+    if (!response.activity) {
+      throw new Error("Invalid Stream activity response");
+    }
+
+    return response.activity;
+  } catch (error) {
+    if (isStreamNotFound(error)) {
+      return null;
+    }
+
+    throw error;
+  }
+}
+
+export async function streamActivityExists(
+  entity: "question" | "post",
+  contentId: string,
+) {
+  const activity = await getStreamActivityIfExists(
+    streamActivityId(entity, contentId),
+  );
+
+  return activity !== null;
+}
+
+export async function syncStreamRepostActivity(
+  input: StreamRepostActivityInput,
+) {
+  const client = getStreamClient();
+  const id = streamRepostActivityId(input.repostId);
+
+  if (!input.active) {
+    try {
+      await client.feeds.deleteActivity({
+        id,
+        user_id: input.userId,
+        hard_delete: true,
+      });
+    } catch (error) {
+      if (isStreamNotFound(error)) return;
+      throw error;
+    }
+
+    return;
+  }
+
+  await ensureStreamUserFeeds(input.userId);
+
+  const feeds = [
+    streamUserFeed(input.userId),
+    streamTimelineFeed(input.userId),
+    streamCommunityFeed(),
+  ];
+
+  const filterTags = [
+    streamContentFilter(input.contentType),
+  ];
+
+  const custom = {
+    repostId: input.repostId,
+    targetType: input.targetType,
+    targetId: input.targetId,
+    contentType: input.contentType,
+    originalCreatedAt: input.createdAt.toISOString(),
+  };
+
+  const existing = await getStreamActivityIfExists(id);
+
+  if (existing) {
+    await client.feeds.updateActivityPartial({
+      id,
+      user_id: input.userId,
+      set: {
+        feeds,
+        filter_tags: filterTags,
+        custom,
+      },
+    });
+
+    return;
+  }
+
+  const response = await client.feeds.addActivity({
+    id,
+    type: "repost",
+    user_id: input.userId,
+    parent_id: streamActivityId(
+      input.targetType,
+      input.targetId,
+    ),
+    feeds,
+    filter_tags: filterTags,
+    custom,
+    visibility: "public",
+    skip_push: true,
+    skip_enrich_url: true,
+    create_notification_activity: false,
+  });
+
+  if (
+    !hasSameValues(
+      response.activity?.feeds ?? [],
+      feeds,
+    ) ||
+    !hasSameValues(
+      response.activity?.filter_tags ?? [],
+      filterTags,
+    )
+  ) {
+    await client.feeds.updateActivityPartial({
+      id,
+      user_id: input.userId,
+      set: {
+        feeds,
+        filter_tags: filterTags,
+        custom,
+      },
+    });
   }
 }

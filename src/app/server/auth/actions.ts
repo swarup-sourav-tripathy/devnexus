@@ -21,6 +21,10 @@ import { usernameSchema } from "@/validation/common.validation";
 import {
   enqueueInitialProfileSync,
 } from "@/app/server/jobs/profile-sync";
+import {
+  limitEmailAuth,
+  limitPasswordUpdate,
+} from "@/app/server/auth/auth-rate-limit";
 
 // HELPER FUNCTIONS
 function formString(formData: FormData, key: string): string {
@@ -184,6 +188,13 @@ export async function signup(formData: FormData) {
 
   const { username, email, password } = parsed.data;
 
+  const blocked = await limitEmailAuth(
+    "signup",
+    email,
+  );
+
+  if (blocked) return blocked;
+
   try {
     // Check public username availability.
     const [existingProfile] = await db
@@ -260,6 +271,13 @@ export async function verifyEmailOtp(formData: FormData) {
     return failure(validationMessage(parsed.error));
   }
 
+  const blocked = await limitEmailAuth(
+    "verifyOtp",
+    parsed.data.email,
+  );
+
+  if (blocked) return blocked;
+
   const supabase = await createClient();
 
   const { data, error } = await supabase.auth.verifyOtp({
@@ -297,6 +315,13 @@ export async function resendOtp(formData: FormData) {
     return failure(validationMessage(parsed.error));
   }
 
+  const blocked = await limitEmailAuth(
+    "resendOtp",
+    parsed.data.email,
+  );
+
+  if (blocked) return blocked;
+
   const supabase = await createClient();
 
   const { error } = await supabase.auth.resend({
@@ -333,6 +358,13 @@ export async function login(formData: FormData) {
     return failure(validationMessage(parsed.error));
   }
 
+  const blocked = await limitEmailAuth(
+    "login",
+    parsed.data.email,
+  );
+
+  if (blocked) return blocked;
+
   const supabase = await createClient();
 
   const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
@@ -361,6 +393,13 @@ export async function resetPassword(formData: FormData) {
   if (!parsed.success) {
     return failure(validationMessage(parsed.error));
   }
+
+  const blocked = await limitEmailAuth(
+    "resetPassword",
+    parsed.data.email,
+  );
+
+  if (blocked) return blocked;
 
   const siteUrl =
     process.env.NEXT_PUBLIC_SITE_URL ??
@@ -429,6 +468,10 @@ export async function updatePassword(formData: FormData) {
       "Your session is invalid or expired. Please request a new reset link.",
     );
   }
+
+  const blocked = await limitPasswordUpdate(user.id);
+
+  if (blocked) return blocked;
 
   const { error } = await supabase.auth.updateUser({
     password: parsed.data.password,

@@ -24,6 +24,7 @@ import {
 import {
   updateCommentSchema,
 } from "@/validation/comment.validation";
+import { limitUserRequest } from "@/app/server/utils/rate-limit";
 
 type RouteContext = {
   params: Promise<{
@@ -37,6 +38,13 @@ export async function PATCH(
 ) {
   try {
     const user = await requireUser();
+
+    const blocked = await limitUserRequest(
+      user.id,
+      "commentWrite",
+    );
+
+    if (blocked) return blocked;
 
     const { id } = validate(
       idParamsSchema,
@@ -66,6 +74,13 @@ export async function DELETE(
 ) {
   try {
     const user = await requireUser();
+
+    const blocked = await limitUserRequest(
+      user.id,
+      "commentWrite",
+    );
+
+    if (blocked) return blocked;
 
     const { id } = validate(
       idParamsSchema,

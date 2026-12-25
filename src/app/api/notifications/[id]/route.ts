@@ -23,6 +23,7 @@ import {
 import {
   markNotificationReadSchema,
 } from "@/validation/notification.validation";
+import { limitUserRequest } from "@/app/server/utils/rate-limit";
 
 type RouteContext = {
   params: Promise<{
@@ -36,6 +37,11 @@ export async function PATCH(
 ) {
   try {
     const user = await requireUser();
+    const blocked = await limitUserRequest(
+      user.id,
+      "notificationManage",
+    );
+    if (blocked) return blocked;
     const { id } = validate(idParamsSchema, await context.params);
     await validateBody(request, markNotificationReadSchema);
     const notification = await markNotificationRead(id, user.id);

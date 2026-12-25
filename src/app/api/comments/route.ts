@@ -21,10 +21,18 @@ import {
   commentFiltersSchema,
   createCommentSchema,
 } from "@/validation/comment.validation";
+import { limitUserRequest } from "@/app/server/utils/rate-limit";
 
 export async function GET(request: Request) {
   try {
-    await requireUser();
+    const user = await requireUser();
+
+    const blocked = await limitUserRequest(
+      user.id,
+      "read",
+    );
+
+    if (blocked) return blocked;
 
     const filters = validateQuery(
       request,
@@ -44,6 +52,13 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const user = await requireUser();
+
+    const blocked = await limitUserRequest(
+      user.id,
+      "commentWrite",
+    );
+
+    if (blocked) return blocked;
 
     const input = await validateBody(
       request,

@@ -20,6 +20,7 @@ import {
   postImages,
   postLikes,
   publicMedia,
+  reposts,
   tags,
   comments,
   bookmarks,
@@ -47,6 +48,10 @@ import type {
   Post,
   Page,
 } from "@/types/api";
+import {
+  enqueueRepostCleanupForTarget,
+  enqueueRepostRefreshForTarget,
+} from "@/app/server/jobs/repost-sync";
 
 type Transaction = Parameters<
   Parameters<typeof db.transaction>[0]
@@ -132,6 +137,21 @@ function postSelection(viewerId: string) {
         FROM ${bookmarks}
         WHERE ${bookmarks.postId} = ${posts.id}
         AND ${bookmarks.userId} = ${viewerId}
+      )
+    `,
+    repostCount: sql<number>`
+      (
+        SELECT COUNT(*)::int
+        FROM ${reposts}
+        WHERE ${reposts.postId} = ${posts.id}
+      )
+    `,
+    reposted: sql<boolean>`
+      EXISTS (
+        SELECT 1
+        FROM ${reposts}
+        WHERE ${reposts.postId} = ${posts.id}
+        AND ${reposts.userId} = ${viewerId}
       )
     `,
   };
@@ -387,6 +407,13 @@ export async function updatePost(
       await tx.delete(postImages).where(eq(postImages.postId, postId));
     }
     await queuePostSync(tx, postId, post.authorId);
+    if (input.category !== undefined) {
+      await enqueueRepostRefreshForTarget(
+        tx,
+        "post",
+        postId,
+      );
+    }
     return readPost(tx, postId, userId);
   });
 }
@@ -398,6 +425,11 @@ export async function deletePost(
   await db.transaction(async (tx) => {
     const post = await lockPost(tx, postId);
     ensurePostOwner(post.authorId, userId);
+    await enqueueRepostCleanupForTarget(
+      tx,
+      "post",
+      postId,
+    );
     await tx.delete(posts).where(eq(posts.id, postId));
     await queuePostSync(tx, postId, post.authorId);
   });

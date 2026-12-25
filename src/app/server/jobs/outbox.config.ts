@@ -3,6 +3,7 @@ export const STREAM_JOB_KINDS = [
   "stream.follow.sync",
   "stream.question.sync",
   "stream.post.sync",
+  "stream.repost.sync",
 ] as const;
 
 export type StreamJobKind =

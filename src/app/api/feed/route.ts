@@ -10,12 +10,20 @@ import {
 import { validateQuery } from "@/app/server/utils/validation";
 
 import { feedQuerySchema } from "@/validation/feed.validation";
+import { limitUserRequest } from "@/app/server/utils/rate-limit";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   try {
     const user = await requireUser();
+
+    const blocked = await limitUserRequest(
+      user.id,
+      "feed",
+    );
+
+    if (blocked) return blocked;
 
     const filters = validateQuery(
       request,

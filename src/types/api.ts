@@ -76,6 +76,8 @@ export interface Question {
   acceptedAnswerId: Id | null;
   viewerVote: -1 | 0 | 1;
   bookmarked: boolean;
+  repostCount: number;
+  reposted: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -109,6 +111,8 @@ export interface Post {
   commentCount: number;
   liked: boolean;
   bookmarked: boolean;
+  repostCount: number;
+  reposted: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -222,6 +226,15 @@ export interface BookmarkResult {
   bookmarked: boolean;
 }
 
+export interface RepostInput {
+  reposted: boolean;
+}
+
+export interface RepostResult {
+  reposted: boolean;
+  repostCount: number;
+}
+
 export type FeedScope =
   | "personalized"
   | "discover";
@@ -235,11 +248,18 @@ export type FeedAuthor = Pick<
   "id" | "username" | "displayName" | "avatarUrl"
 >;
 
+export interface FeedRepost {
+  id: Id;
+  user: FeedAuthor;
+  createdAt: string;
+}
+
 interface BaseFeedItem {
   id: Id;
   targetId: Id;
   createdAt: string;
   author: FeedAuthor;
+  repost: FeedRepost | null;
 }
 
 export type FeedItem =
