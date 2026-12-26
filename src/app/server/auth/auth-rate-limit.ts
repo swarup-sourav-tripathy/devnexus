@@ -126,3 +126,18 @@ export async function limitPasswordUpdate(userId: string) {
 
   return getFailure(result);
 }
+
+export async function limitGithubOAuth() {
+  try {
+    const ip = await getClientIp();
+
+    const result = await checkRateLimit(
+      "login",
+      `oauth:github:ip:${hashIdentifier(ip)}`,
+    );
+
+    return getFailure(result);
+  } catch {
+    return unavailable();
+  }
+}

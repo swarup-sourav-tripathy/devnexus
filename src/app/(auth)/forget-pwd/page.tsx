@@ -1,13 +1,19 @@
-import ForgetPwd from "@/components/(auth)/Forget_pwd"
+import ForgetPwd from "@/components/(auth)/Forget_pwd";
 
-
-const page = async () => {
-  return (
-    <>
-      <ForgetPwd />
-    </>
-  )
-
+interface ForgotPasswordPageProps {
+  searchParams: Promise<{
+    error?: string;
+  }>;
 }
 
-export default page
+export default async function ForgotPasswordPage({
+  searchParams,
+}: ForgotPasswordPageProps) {
+  const params = await searchParams;
+
+  return (
+    <ForgetPwd
+      invalidLink={params.error === "invalid-link"}
+    />
+  );
+}

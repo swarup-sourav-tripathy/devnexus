@@ -30,6 +30,12 @@ import {
 
 import { ApiError } from "@/app/server/utils/api-error";
 import { validate } from "@/app/server/utils/validation";
+import {
+  VALIDATION_LIMITS,
+} from "@/validation/common.validation";
+import {
+  resolveContentWrite,
+} from "@/app/server/utils/rich-text";
 
 import {
   DEFAULT_PAGE_SIZE,
@@ -163,7 +169,11 @@ async function readPost(
   viewerId: string,
 ): Promise<Post> {
   const [post] = await connection
-    .select(postSelection(viewerId))
+    .select({
+      ...postSelection(viewerId),
+
+      contentDocument: posts.contentDocument,
+    })
     .from(posts)
     .where(eq(posts.id, postId))
     .limit(1);
@@ -368,13 +378,19 @@ export async function createPost(
   input: CreatePostInput,
 ): Promise<Post> {
   ensureAttachmentsDeferred(input.imageIds);
+  const body = resolveContentWrite(
+    input.content,
+    input.contentDocument,
+    VALIDATION_LIMITS.postContent,
+  );
   return db.transaction(async (tx) => {
     await ensurePostActor(tx, userId);
     const [post] = await tx.insert(posts).values({
       authorId: userId,
       category: input.category,
       title: input.title,
-      content: input.content,
+      content: body.text,
+      contentDocument: body.document,
     }).returning({ id: posts.id });
     if (!post) {
       throw new ApiError(500, "Failed to create post", "POST_CREATE_FAILED");
@@ -391,15 +407,37 @@ export async function updatePost(
   input: UpdatePostInput,
 ): Promise<Post> {
   ensureAttachmentsDeferred(input.imageIds);
+  const body = resolveContentWrite(
+    input.content,
+    input.contentDocument,
+    VALIDATION_LIMITS.postContent,
+  );
   return db.transaction(async (tx) => {
     const post = await lockPost(tx, postId);
     ensurePostOwner(post.authorId, userId);
-    await tx.update(posts).set({
-      category: input.category,
-      title: input.title,
-      content: input.content,
+    const patch: Partial<
+      typeof posts.$inferInsert
+    > = {
       updatedAt: new Date(),
-    }).where(eq(posts.id, postId));
+    };
+
+    if (input.category !== undefined) {
+      patch.category = input.category;
+    }
+
+    if (input.title !== undefined) {
+      patch.title = input.title;
+    }
+
+    if (body !== undefined) {
+      patch.content = body.text;
+      patch.contentDocument = body.document;
+    }
+
+    await tx
+      .update(posts)
+      .set(patch)
+      .where(eq(posts.id, postId));
     if (input.tags !== undefined) {
       await replacePostTags(tx, postId, input.tags);
     }

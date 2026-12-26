@@ -4,6 +4,9 @@ import type {
   PostCategory,
   ContentType,
 } from "./content";
+import type {
+  RichTextDocument,
+} from "@/lib/rich-text";
 
 export type Id = string;
 export interface Page<T> {
@@ -66,6 +69,7 @@ export interface Question {
   authorId: Id;
   title: string;
   description: string;
+  descriptionDocument?: RichTextDocument | null;
   tags: string[];
   imageUrls: string[];
   imageIds: Id[];
@@ -85,6 +89,7 @@ export interface Question {
 export interface QuestionInput {
   title: string;
   description: string;
+  descriptionDocument?: RichTextDocument;
   tags: string[];
   imageIds?: Id[];
 }
@@ -104,6 +109,7 @@ export interface Post {
   authorId: Id;
   title: string;
   content: string;
+  contentDocument?: RichTextDocument | null;
   tags: string[];
   imageIds: Id[];
   imageUrls: string[];
@@ -120,6 +126,7 @@ export interface Post {
 export interface PostInput {
   title: string;
   content: string;
+  contentDocument?: RichTextDocument;
   category: PostCategory;
   tags: string[];
   imageIds?: Id[];
@@ -139,6 +146,7 @@ export interface Answer {
   questionId: Id;
   authorId: Id;
   content: string;
+  contentDocument: RichTextDocument | null;
 
   imageIds: Id[];
   imageUrls: string[];
@@ -155,11 +163,13 @@ export interface Answer {
 
 export interface AnswerInput {
   content: string;
+  contentDocument?: RichTextDocument;
   imageIds?: Id[];
 }
 
 export interface UpdateAnswerInput {
   content?: string;
+  contentDocument?: RichTextDocument;
   imageIds?: Id[];
 }
 

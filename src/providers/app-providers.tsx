@@ -15,7 +15,7 @@ export function AppProviders({
   return (
     <PrimeReactProvider>
       <ThemeProvider
-        attribute="class"
+        attribute={["class", "data-theme"]}
         defaultTheme="system"
         enableSystem
         disableTransitionOnChange

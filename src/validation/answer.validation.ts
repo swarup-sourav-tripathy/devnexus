@@ -8,6 +8,9 @@ import {
   paginationSchema,
   uniqueIdsSchema,
 } from "./common.validation";
+import {
+  richTextDocumentSchema,
+} from "./rich-text.validation";
 
 import {
   voteQuestionSchema,
@@ -18,6 +21,11 @@ export const createAnswerSchema = z
     content: contentSchema(
       VALIDATION_LIMITS.answerContent,
     ),
+
+    contentDocument: richTextDocumentSchema(
+      VALIDATION_LIMITS.answerContent,
+    ).optional(),
+
     imageIds: uniqueIdsSchema(10).optional(),
   })
   .strict();

@@ -1,43 +1,159 @@
-import React from 'react'
-import { InlineShareButtons } from 'sharethis-reactjs'
+"use client";
 
-type Props = {
-    url: string;
-    title: string;
-    description: string;
+import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+
+import {
+  Copy,
+  Check,
+  Share2,
+} from "lucide-react";
+
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/use-toast";
+
+const InlineShareButtons = dynamic(
+  () =>
+    import("sharethis-reactjs").then(
+      (module) => module.InlineShareButtons,
+    ),
+  { ssr: false },
+);
+
+interface ShareBtnProps {
+  url: string;
+  title: string;
+  description: string;
 }
 
-const ShareBtn = (props: Props) => {
-    return (
-        <InlineShareButtons
-            config={{
-                alignment: 'center',
-                color: 'social',
-                enabled: true,
-                font_size: 16,
-                labels: null,
-                language: 'en',
-                networks: [
-                    'whatsapp',
-                    'linkedin',
-                    'facebook',
-                    'twitter'
-                ],
-                padding: 12,
-                radius: 4,
-                show_total: false,
-                size: 40,
+export default function ShareBtn({
+  url,
+  title,
+  description,
+}: ShareBtnProps) {
+  const { toast } = useToast();
 
-                // OPTIONAL PARAMETERS
-                url: props.url,
-                description: props.description,
-                title: props.title,
-                message: 'custom email text',
-                subject: 'custom email subject',
-                username: 'Bharat1056'
-            }}
+  const [copied, setCopied] = useState(false);
+  const [canShare, setCanShare] = useState(false);
+
+  useEffect(() => {
+    setCanShare(typeof navigator.share === "function");
+  }, []);
+
+  useEffect(() => {
+    if (!copied) return;
+
+    const timeout = window.setTimeout(
+      () => setCopied(false),
+      2000,
+    );
+
+    return () => window.clearTimeout(timeout);
+  }, [copied]);
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(url);
+
+      setCopied(true);
+
+      toast({
+        title: "Link copied",
+      });
+    } catch {
+      toast({
+        variant: "destructive",
+        title: "Unable to copy",
+        description: "Select and copy the link manually.",
+      });
+    }
+  }
+
+  async function nativeShare() {
+    try {
+      await navigator.share({
+        title,
+        text: description,
+        url,
+      });
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.name === "AbortError"
+      ) {
+        return;
+      }
+
+      toast({
+        variant: "destructive",
+        title: "Unable to share",
+      });
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <InlineShareButtons
+        config={{
+          alignment: "center",
+          color: "social",
+          enabled: true,
+          font_size: 14,
+          labels: null,
+          language: "en",
+          networks: [
+            "whatsapp",
+            "linkedin",
+            "facebook",
+            "twitter",
+          ],
+          padding: 10,
+          radius: 6,
+          show_total: false,
+          size: 40,
+          url,
+          title,
+          description,
+        }}
+      />
+
+      <div className="flex items-center gap-2">
+        <Input
+          value={url}
+          readOnly
+          aria-label="Shareable link"
+          onFocus={(event) =>
+            event.currentTarget.select()
+          }
+          className="min-w-0"
         />
-    )
-}
 
-export default ShareBtn
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          aria-label="Copy link"
+          onClick={copyLink}
+        >
+          {copied ? (
+            <Check className="h-4 w-4 text-green-600" />
+          ) : (
+            <Copy className="h-4 w-4" />
+          )}
+        </Button>
+      </div>
+
+      {canShare && (
+        <Button
+          variant="outline"
+          className="w-full gap-2"
+          onClick={nativeShare}
+        >
+          <Share2 className="h-4 w-4" />
+          More sharing options
+        </Button>
+      )}
+    </div>
+  );
+}

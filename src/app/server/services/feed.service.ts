@@ -26,6 +26,7 @@ import type {
 } from "@/validation/feed.validation";
 
 import { ApiError } from "@/app/server/utils/api-error";
+import { measure } from "@/app/server/utils/measure";
 
 import {
   DEFAULT_PAGE_SIZE,
@@ -416,7 +417,10 @@ export async function listFeed(
   userId: string,
   filters: FeedQueryInput,
 ): Promise<Page<FeedItem>> {
-  await ensureFeedProfile(userId);
+  await measure(
+    "Feed: Profile lookup",
+    () => ensureFeedProfile(userId),
+  );
 
   const limit =
     filters.limit ?? DEFAULT_PAGE_SIZE;
@@ -450,9 +454,12 @@ export async function listFeed(
   // Retain the original resolved scope across pages.
   const resolvedScope =
     savedCursor?.resolvedScope ??
-    await resolveFeedScope(
-      userId,
-      requestedScope,
+    await measure(
+      "Feed: Scope resolution",
+      () => resolveFeedScope(
+        userId,
+        requestedScope,
+      ),
     );
 
   let providerCursor =
@@ -469,18 +476,24 @@ export async function listFeed(
     attempt < MAX_PAGE_SCAN;
     attempt++
   ) {
-    const page = await readStreamPage({
-      userId,
-      contentType,
-      scope: resolvedScope,
-      limit,
-      cursor: providerCursor,
-    });
+    const page = await measure(
+      `Feed: Stream page ${attempt + 1}`,
+      () => readStreamPage({
+        userId,
+        contentType,
+        scope: resolvedScope,
+        limit,
+        cursor: providerCursor,
+      }),
+    );
 
-    items = await hydrateFeed(
-      page.activities,
-      userId,
-      contentType,
+    items = await measure(
+      `Feed: Hydration ${attempt + 1}`,
+      () => hydrateFeed(
+        page.activities,
+        userId,
+        contentType,
+      ),
     );
 
     nextProviderCursor =

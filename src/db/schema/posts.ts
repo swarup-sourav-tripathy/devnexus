@@ -2,12 +2,14 @@ import { sql } from "drizzle-orm";
 import {
   check,
   index,
+  jsonb,
   pgTable,
   primaryKey,
   text,
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { RichTextDocument } from "@/lib/rich-text";
 
 import { profiles } from "./profiles";
 import { tags } from "./tags";
@@ -28,6 +30,8 @@ export const posts = pgTable(
     title: text("title").notNull(),
 
     content: text("content").notNull(),
+    contentDocument: jsonb("content_document")
+      .$type<RichTextDocument>(),
 
     category: postCategory("category")
       .default("discussion")
@@ -70,6 +74,17 @@ export const posts = pgTable(
     check(
       "posts_content_ck",
       sql`char_length(${t.content}) BETWEEN 1 AND 20000`
+    ),
+    check(
+      "posts_content_document_ck",
+      sql`
+        ${t.contentDocument} IS NULL
+        OR (
+          jsonb_typeof(${t.contentDocument}) = 'object'
+          AND (${t.contentDocument}->>'type')
+            IS NOT DISTINCT FROM 'doc'
+        )
+      `,
     ),
   ]
 ).enableRLS();

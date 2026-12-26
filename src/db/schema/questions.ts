@@ -3,12 +3,14 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { RichTextDocument } from "@/lib/rich-text";
 import { profiles } from "./profiles";
 import { tags } from "./tags";
 import { timestamps } from "./shared";
@@ -22,6 +24,8 @@ export const questions = pgTable(
       .references(() => profiles.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     description: text("description").notNull(),
+    descriptionDocument: jsonb("description_document")
+      .$type<RichTextDocument>(),
     views: integer("views").default(0).notNull(),
     ...timestamps(),
   },
@@ -38,6 +42,17 @@ export const questions = pgTable(
     check(
       "questions_description_ck",
       sql`char_length(${t.description}) BETWEEN 1 AND 20000`,
+    ),
+    check(
+      "questions_description_document_ck",
+      sql`
+        ${t.descriptionDocument} IS NULL
+        OR (
+          jsonb_typeof(${t.descriptionDocument}) = 'object'
+          AND (${t.descriptionDocument}->>'type')
+            IS NOT DISTINCT FROM 'doc'
+        )
+      `,
     ),
     check("questions_views_ck", sql`${t.views} >= 0`),
   ],

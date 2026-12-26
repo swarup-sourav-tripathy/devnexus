@@ -1,41 +1,10 @@
-import React from 'react'
-import { createClient } from "@/utils/supabase/server";
-import Navbar from './Navbar';
-import ErrorPage from '../Error/Error';
-import checkTimeBetween from '@/helper/checkTimeGap'
+import { getCommunityViewer } from
+  "@/app/server/auth/community-viewer";
 
+import Navbar from "./Navbar";
 
-const Nav = async () => {
-    const supabase = await createClient()
-    const { data, error } = await supabase.auth.getUser()
-    let isUser = true;
-    let isNew = false;
-    if (error || !data?.user) {
-        isUser = false;
-    }
+export default async function Nav() {
+  const viewer = await getCommunityViewer();
 
-    const { data: userData, error: userError } = await supabase.from("User").select().eq('email', data.user?.email)
-
-    if (userError || !userData) {
-        isUser = false;
-        return (
-            <Navbar loggedIn={isUser} isNew={false} />
-        )
-    }
-
-
-    const databaseTime = userData[0]?.created_at
-    const newUser = checkTimeBetween(databaseTime)
-
-    if (newUser) {
-        isNew = true;
-    }
-
-    return (
-        <>
-            <Navbar loggedIn={isUser} isNew={isNew} />
-        </>
-    )
+  return <Navbar viewer={viewer} />;
 }
-
-export default Nav

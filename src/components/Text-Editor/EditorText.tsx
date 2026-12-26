@@ -1,62 +1,246 @@
 "use client";
 
-import { EditorCommand, EditorCommandEmpty, EditorCommandItem, EditorContent, EditorRoot } from "novel";
-import { useState } from "react";
-import { JSONContent } from "@tiptap/core";
-import { defaultExtensions } from "./extensions";
-import { slashCommand, suggestionItems } from "./SlashCommand";
-import { handleCommandNavigation } from "novel";
+import {
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
+import {
+  EditorRoot,
+  EditorContent,
+  EditorCommand,
+  EditorCommandEmpty,
+  EditorCommandItem,
+  EditorCommandList,
+  handleCommandNavigation,
+  type EditorInstance,
+} from "novel";
 
-const TailwindEditor: React.FC = () => {
-  const [content, setContent] = useState<JSONContent | undefined>(undefined);
-  const extensions = [...defaultExtensions, slashCommand];
+import {
+  createEmptyDocument,
+  type RichTextDocument,
+  type RichTextValue,
+} from "@/lib/rich-text";
+
+import { cn } from "@/lib/utils";
+
+import { createEditorExtensions } from "./extensions";
+
+import {
+  slashCommand,
+  suggestionItems,
+} from "./SlashCommand";
+
+import EditorToolbar from "./EditorToolbar";
+
+import "./prosemirror.css";
+
+interface TextEditorProps {
+  initialContent?: RichTextDocument;
+  onChange: (value: RichTextValue) => void;
+  onBlur?: () => void;
+  placeholder?: string;
+  maxLength?: number;
+  disabled?: boolean;
+  className?: string;
+  id?: string;
+  invalid?: boolean;
+}
+
+function getEditorValue(
+  editor: EditorInstance,
+): RichTextValue {
+  return {
+    document: editor.getJSON(),
+    text: editor.getText({
+      blockSeparator: "\n",
+    }),
+  };
+}
+
+export default function TextEditor({
+  initialContent,
+  onChange,
+  onBlur,
+  placeholder = "Start writing, or type / for commands...",
+  maxLength = 20_000,
+  disabled = false,
+  className,
+  id,
+  invalid = false,
+}: TextEditorProps) {
+  const [editor, setEditor] =
+    useState<EditorInstance | null>(null);
+
+  const [characterCount, setCharacterCount] =
+    useState(0);
+
+  const [, setRevision] = useState(0);
+
+  const [document] = useState(
+    () => initialContent ?? createEmptyDocument(),
+  );
+
+  const extensions = useMemo(
+    () => [
+      ...createEditorExtensions(placeholder),
+      slashCommand,
+    ],
+    [placeholder],
+  );
+
+  useEffect(() => {
+    editor?.setEditable(!disabled, false);
+  }, [editor, disabled]);
+
+  const exceedsLimit = characterCount > maxLength;
 
   return (
-    <div className="h-screen">
-    <EditorRoot>
-      <EditorContent
-        initialContent={content}
-        onUpdate={({ editor }) => {
-          const json = editor.getJSON();
-          setContent(json);
-        }}
-        extensions={extensions}
-        editorProps={{
-          handleDOMEvents: {
-            keydown: (_view, event) => handleCommandNavigation(event),
-          },
-          attributes: {
-            class: `prose prose-lg dark:prose-invert prose-headings:font-title font-default focus:outline-none max-w-full`,
-          }
-      }}
+    <div
+      className={cn(
+        "overflow-hidden rounded-xl border bg-card",
+        (invalid || exceedsLimit) &&
+          "border-destructive",
+        className,
+      )}
+    >
+      <EditorToolbar
+        editor={editor}
+        disabled={disabled}
       />
-      <EditorCommand className='z-50 h-auto max-h-[330px] w-72 overflow-y-auto rounded-md border border-muted bg-background px-1 py-2 shadow-md transition-all'>
-        <EditorCommandEmpty className='px-2 text-muted-foreground'>No results</EditorCommandEmpty>
-        {suggestionItems.map((item) => (
-          <EditorCommandItem
-            value={item.title}
-            onCommand={(val) => {
-              if (item.command) {
-                item.command(val);
-              }
-            }}
-            className={`flex w-full items-center space-x-2 rounded-md px-2 py-1 text-left text-sm hover:bg-accent aria-selected:bg-accent`}
-            key={item.title}
+
+      <EditorRoot>
+        <EditorContent
+          initialContent={document}
+          extensions={extensions}
+          immediatelyRender={false}
+          editable={!disabled}
+          onCreate={({ editor }) => {
+            setEditor(editor);
+
+            setCharacterCount(
+              getEditorValue(editor).text.length,
+            );
+          }}
+          onUpdate={({ editor }) => {
+            const value = getEditorValue(editor);
+
+            setCharacterCount(value.text.length);
+
+            onChange(value);
+          }}
+          onTransaction={() => {
+            setRevision((value) => value + 1);
+          }}
+          onBlur={() => {
+            onBlur?.();
+          }}
+          editorProps={{
+            handleDOMEvents: {
+              keydown: (_view, event) =>
+                handleCommandNavigation(event),
+            },
+            attributes: {
+              ...(id ? { id } : {}),
+              role: "textbox",
+              "aria-label": "Content",
+              "aria-multiline": "true",
+              "aria-invalid": String(
+                invalid || exceedsLimit,
+              ),
+              class: cn(
+                "devnexus-rich-text",
+                "min-h-[240px] px-5 py-4",
+                "focus:outline-none",
+                "sm:px-6",
+              ),
+            },
+          }}
+        >
+          <EditorCommand
+            className="
+              z-50 max-h-[320px] w-72
+              overflow-y-auto rounded-lg
+              border bg-popover p-1
+              text-popover-foreground shadow-lg
+            "
           >
-            <div className='flex h-10 w-10 items-center justify-center rounded-md border border-muted bg-background'>
-              {item.icon}
-            </div>
-            <div>
-              <p className='font-medium'>{item.title}</p>
-              <p className='text-xs text-muted-foreground'>{item.description}</p>
-            </div>
-          </EditorCommandItem>
-        ))}
-      </EditorCommand>
-    </EditorRoot>
+            <EditorCommandEmpty
+              className="
+                px-3 py-2 text-sm
+                text-muted-foreground
+              "
+            >
+              No matching commands
+            </EditorCommandEmpty>
+
+            <EditorCommandList>
+              {suggestionItems.map((item) => (
+                <EditorCommandItem
+                  key={item.title}
+                  value={item.title}
+                  onCommand={(value) => {
+                    item.command?.(value);
+                  }}
+                  className="
+                    flex w-full cursor-pointer
+                    items-center gap-3 rounded-md
+                    px-2 py-2 text-left
+                    hover:bg-accent
+                    aria-selected:bg-accent
+                  "
+                >
+                  <div
+                    className="
+                      flex h-9 w-9 shrink-0
+                      items-center justify-center
+                      rounded-md border bg-background
+                    "
+                  >
+                    {item.icon}
+                  </div>
+
+                  <div>
+                    <p className="text-sm font-medium">
+                      {item.title}
+                    </p>
+
+                    <p
+                      className="
+                        text-xs text-muted-foreground
+                      "
+                    >
+                      {item.description}
+                    </p>
+                  </div>
+                </EditorCommandItem>
+              ))}
+            </EditorCommandList>
+          </EditorCommand>
+        </EditorContent>
+      </EditorRoot>
+
+      <div
+        className="
+          flex flex-wrap items-center
+          justify-between gap-2 border-t
+          px-4 py-2 text-xs text-muted-foreground
+        "
+      >
+        <span>Type / for formatting commands</span>
+
+        <span
+          className={cn(
+            "tabular-nums",
+            exceedsLimit &&
+              "font-medium text-destructive",
+          )}
+        >
+          {characterCount.toLocaleString()} /{" "}
+          {maxLength.toLocaleString()}
+        </span>
+      </div>
     </div>
   );
-};
-
-export default TailwindEditor;
+}

@@ -85,9 +85,18 @@ const config = {
 export default config;
 
 function addVariablesForColors({ addBase, theme }: any) {
-  let allColors = flattenColorPalette(theme("colors"));
-  let newVars = Object.fromEntries(
-    Object.entries(allColors).map(([key, val]) => [`--${key}`, val])
+  const allColors = flattenColorPalette(
+    theme("colors")
+  );
+
+  const newVars = Object.fromEntries(
+    Object.entries(allColors)
+      .filter(
+        ([, value]) =>
+          typeof value === "string" &&
+          !value.includes("var(--")
+      )
+      .map(([key, value]) => [`--${key}`, value])
   );
 
   addBase({

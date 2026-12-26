@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import {
   check,
   index,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -10,6 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { RichTextDocument } from "@/lib/rich-text";
 
 import { questions } from "./questions";
 import { profiles } from "./profiles";
@@ -33,6 +35,8 @@ export const answers = pgTable(
       }),
 
     content: text("content").notNull(),
+    contentDocument: jsonb("content_document")
+      .$type<RichTextDocument>(),
 
     acceptedAt: timestamp("accepted_at", {
       withTimezone: true,
@@ -65,6 +69,17 @@ export const answers = pgTable(
     check(
       "answers_content_ck",
       sql`char_length(${t.content}) BETWEEN 1 AND 20000`
+    ),
+    check(
+      "answers_content_document_ck",
+      sql`
+        ${t.contentDocument} IS NULL
+        OR (
+          jsonb_typeof(${t.contentDocument}) = 'object'
+          AND (${t.contentDocument}->>'type')
+            IS NOT DISTINCT FROM 'doc'
+        )
+      `,
     ),
   ]
 ).enableRLS();

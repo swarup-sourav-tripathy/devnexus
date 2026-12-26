@@ -28,6 +28,12 @@ import {
 
 import { ApiError } from "@/app/server/utils/api-error";
 import { validate } from "@/app/server/utils/validation";
+import {
+  VALIDATION_LIMITS,
+} from "@/validation/common.validation";
+import {
+  resolveContentWrite,
+} from "@/app/server/utils/rich-text";
 
 import {
   DEFAULT_PAGE_SIZE,
@@ -75,6 +81,7 @@ function answerSelection(viewerId: string) {
     questionId: answers.questionId,
     authorId: answers.authorId,
     content: answers.content,
+    contentDocument: answers.contentDocument,
     accepted: answerAccepted,
     acceptedAt: sql<string | null>`
       to_char(
@@ -307,13 +314,19 @@ export async function createAnswer(
   input: CreateAnswerBody,
 ): Promise<Answer> {
   ensureAttachmentsDeferred(input.imageIds);
+  const body = resolveContentWrite(
+    input.content,
+    input.contentDocument,
+    VALIDATION_LIMITS.answerContent,
+  );
   return db.transaction(async (tx) => {
     await ensureAnswerActor(tx, userId);
     const question = await lockQuestion(tx, questionId);
     const [answer] = await tx.insert(answers).values({
       questionId,
       authorId: userId,
-      content: input.content,
+      content: body.text,
+      contentDocument: body.document,
     }).returning({ id: answers.id });
     if (!answer) {
       throw new ApiError(500, "Failed to create answer", "ANSWER_CREATE_FAILED");
@@ -324,7 +337,8 @@ export async function createAnswer(
         actorId: userId,
         kind: "question_answered",
         message: "Someone answered your question.",
-        link: null,
+        link:
+          `/questions/${questionId}#answer-${answer.id}`,
       });
     }
     await queueQuestionSync(tx, question.id, question.authorId);
@@ -338,13 +352,29 @@ export async function updateAnswer(
   input: UpdateAnswerInput,
 ): Promise<Answer> {
   ensureAttachmentsDeferred(input.imageIds);
+  const body = resolveContentWrite(
+    input.content,
+    input.contentDocument,
+    VALIDATION_LIMITS.answerContent,
+  );
   return db.transaction(async (tx) => {
     const { question, answer } = await lockAnswerWithQuestion(tx, answerId);
     ensureAnswerOwner(answer.authorId, userId);
-    await tx.update(answers).set({
-      content: input.content,
+    const patch: Partial<
+      typeof answers.$inferInsert
+    > = {
       updatedAt: new Date(),
-    }).where(eq(answers.id, answerId));
+    };
+
+    if (body !== undefined) {
+      patch.content = body.text;
+      patch.contentDocument = body.document;
+    }
+
+    await tx
+      .update(answers)
+      .set(patch)
+      .where(eq(answers.id, answerId));
     if (input.imageIds !== undefined) {
       await tx.delete(answerImages).where(eq(answerImages.answerId, answerId));
     }

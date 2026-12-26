@@ -1,222 +1,453 @@
-"use client"
+"use client";
 
-import * as React from "react"
-import { z } from 'zod'
-import { Button } from "@/components/ui/button"
+import type { ReactNode } from "react";
+import type { z } from "zod";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
+
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
 import {
   Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card"
+  CardDescription,
+  CardContent,
+  CardFooter,
+} from "@/components/ui/card";
+
 import {
   Form,
-  FormControl,
   FormField,
   FormItem,
   FormLabel,
+  FormControl,
   FormMessage,
-} from "@/components/ui/form"
-import { Input } from "@/components/ui/input"
-import { useForm } from "react-hook-form"
-import { zodResolver } from "@hookform/resolvers/zod"
-import { signUpSchemaType, signInSchemaType, signInSchema, signUpSchema } from "@/validation/schemaValidation"
-import { login, signup } from "@/app/server/auth/actions"
+} from "@/components/ui/form";
 
-import Image from "next/image"
-import { useTheme } from "next-themes"
-import { useToast } from "@/components/ui/use-toast"
-import { ToastAction } from "../ui/toast"
-import { useRouter } from "next/navigation"
-import Link from "next/link"
+import { useToast } from "@/components/ui/use-toast";
 
-type Props = {
-  authType: 'sign-up' | 'sign-in';
+import {
+  signInSchema,
+  signUpSchema,
+} from "@/validation/schema.validation";
+
+import {
+  login,
+  signup,
+} from "@/app/server/auth/actions";
+
+import {
+  rememberVerificationEmail,
+  enterApplication,
+} from "@/lib/auth-flow";
+
+import { PasswordInput } from "./PasswordInput";
+import GithubOAuthButton from "./GithubOAuthButton";
+
+type SignInInput = z.infer<typeof signInSchema>;
+type SignUpInput = z.infer<typeof signUpSchema>;
+
+interface AuthProps {
+  authType: "sign-up" | "sign-in";
+  oauthError?: string;
 }
 
-const getSchema = (authType: Props['authType']): typeof signUpSchema | typeof signInSchema => {
-  return authType === 'sign-up' ? signUpSchema : signInSchema;
-};
+function SubmitButton({
+  pending,
+  children,
+}: {
+  pending: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <Button
+      type="submit"
+      className="h-11 w-full"
+      disabled={pending}
+    >
+      {pending ? (
+        <>
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          Please wait...
+        </>
+      ) : (
+        children
+      )}
+    </Button>
+  );
+}
 
-const getDefaultValues = (authType: Props['authType']): signUpSchemaType | signInSchemaType => {
-  return authType === 'sign-up'
-    ? {
-      username: "",
+function FormError({
+  message,
+}: {
+  message?: string;
+}) {
+  if (!message) return null;
+
+  return (
+    <p
+      role="alert"
+      className="rounded-md border border-destructive/30
+        bg-destructive/10 p-3 text-sm text-destructive
+        dark:text-red-300"
+    >
+      {message}
+    </p>
+  );
+}
+
+// SIGN IN
+
+function SignInForm() {
+  const form = useForm<SignInInput>({
+    resolver: zodResolver(signInSchema),
+    defaultValues: {
       email: "",
       password: "",
+    },
+  });
+
+  const pending = form.formState.isSubmitting;
+
+  async function onSubmit(values: SignInInput) {
+    form.clearErrors("root");
+
+    const formData = new FormData();
+
+    formData.set("email", values.email);
+    formData.set("password", values.password);
+
+    try {
+      const response = await login(formData);
+
+      if (!response.success) {
+        form.setError("root", {
+          message: response.message,
+        });
+
+        return;
+      }
+
+      enterApplication();
+    } catch {
+      form.setError("root", {
+        message: "Unable to sign in. Please try again.",
+      });
     }
-    : {
-      email: "",
-      password: "",
-    };
-};
-
-const Auth = ({ authType }: Props) => {
-  const { toast } = useToast()
-  const router = useRouter()
-  const { theme } = useTheme()
-  const schema = getSchema(authType);
-  const defaultValues = getDefaultValues(authType);
-
-  const [honeyValue, setHoneyValue] = React.useState("")
-  const [loading, setLoading] = React.useState(false);
-
-  const form = useForm<z.infer<typeof schema>>({
-    resolver: zodResolver(schema),
-    defaultValues: defaultValues
-  })
-
-  async function onSubmit() {
-    setLoading(true)
-    if (honeyValue != "") {
-      toast({
-        variant: "destructive",
-        title: "Uh oh! Something went wrong.",
-        description: "Seems like a bot is trying to fill this form!!",
-      })
-      setLoading(false)
-      return
-    }
-
-    const formData = new FormData()
-    formData.append("email", form.getValues("email"))
-    formData.append("password", form.getValues("password"))
-    formData.append("username", form.getValues("username"))
-
-    let response;
-
-    if (authType === "sign-in") {
-      response = await login(formData)
-
-    } else {
-      response = await signup(formData)
-    }
-
-    if (!response.success) {
-      toast({
-        title: "Uh oh! Something went wrong.",
-        description: response.message,
-        action: <ToastAction altText="Try again">Try again</ToastAction>,
-      })
-      setLoading(false)
-      router.push(`${authType === "sign-in" ? "/Login" : "/Signup"}`)
-    } else {
-      onReset()
-      toast({
-        title: `${authType === "sign-in" ? "Welcome💝" : "Registered✨"}`,
-        description: `${authType === "sign-in" ? "Sign in successful" : "Sign up successful"}`,
-      })
-      setLoading(false)
-      router.push(`${authType === "sign-in" ? "/" : "/Login"}`)
-    }
-  }
-
-  function onReset() {
-    form.reset()
   }
 
   return (
-    <div className="flex justify-center items-center h-screen">
-      <Card className="w-[350px]">
-        <CardHeader>
-          <CardTitle>{authType === "sign-up" ? "Sign up" : "Sign in"}</CardTitle>
-          <CardDescription>Welcome to our app</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-              {/* username */}
+    <Form {...form}>
+      <form
+        onSubmit={form.handleSubmit(onSubmit)}
+        className="space-y-5"
+        noValidate
+      >
+        <FormField
+          control={form.control}
+          name="email"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Email</FormLabel>
 
-              {
-                authType === "sign-up" && (
-                  <FormField
-                    control={form.control}
-                    name="username"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Username</FormLabel>
-                        <FormControl>
-                          <Input placeholder="alias1056" {...field} onBlur={() => form.trigger("username")} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                )
-              }
+              <FormControl>
+                <Input
+                  {...field}
+                  type="email"
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  disabled={pending}
+                  className="h-11"
+                />
+              </FormControl>
 
-              {/* email */}
+              <FormMessage />
+            </FormItem>
+          )}
+        />
 
-              <FormField
-                control={form.control}
-                name="email"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Email</FormLabel>
-                    <FormControl>
-                      <Input placeholder="alias@gmail.com" {...field} onBlur={() => form.trigger("email")} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+        <FormField
+          control={form.control}
+          name="password"
+          render={({ field }) => (
+            <FormItem>
+              <div className="flex items-center justify-between">
+                <FormLabel>Password</FormLabel>
 
-              {/* password */}
-
-              <FormField
-                control={form.control}
-                name="password"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Password</FormLabel>
-                    <FormControl>
-                      <Input placeholder="∙∙∙∙∙∙∙∙" {...field} type="password" onBlur={() => form.trigger("password")} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {
-                authType === "sign-in" && (
-                  <div>
-                    <Link className="text-blue-700 italic dark:text-white hover:underline" href={'/forget-pwd'}>Forget Password?</Link>
-                  </div>
-                )
-              }
-
-              {/* honey-pot */}
-              <input className="hidden" type="text" value={honeyValue} onChange={(e) => setHoneyValue(e.target.value)} />
-
-              <div className="flex justify-between">
-                <Button type="reset" variant="outline" onClick={onReset}>Reset</Button>
-                <Button type="submit">
-                  {
-                    loading ? (<span className="loading loading-dots loading-sm"></span>) : "Submit"
-                  }
-                </Button>
+                <Link
+                  href="/forget-pwd"
+                  className="text-sm text-primary hover:underline"
+                >
+                  Forgot password?
+                </Link>
               </div>
-            </form>
-          </Form>
-        </CardContent>
-        <CardFooter>
-          <div className="w-full flex-col">
-            <Button className="w-full mb-2 flex gap-2 items-center">
-              <Image src={"/google.png"} alt="google-logo" width={20} height={20} loading="eager" />
-              Continue with Google
-            </Button>
-            <Button className="w-full mb-2 flex gap-2 items-center">
-              <Image src={theme === "light" ? "/github.png" : "/github-logo.png"} className="bg-transparent" alt="github-logo" width={22} height={22} loading="eager" />
-              Continue with Github
-            </Button>
-            <p className="w-full text-center mt-2">{authType === "sign-up" ? "Already" : "Don't"} have an account <Link href={authType === "sign-in" ? "/SignUp" : "/Login"} className="text-blue-700 dark:text-green-500 hover:underline"  >{authType === "sign-in" ? "SignUp" : "SignIn"}</Link> </p>
-          </div>
-        </CardFooter>
-      </Card>
-    </div>
-  )
+
+              <FormControl>
+                <PasswordInput
+                  {...field}
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  className="h-11"
+                  disabled={pending}
+                />
+              </FormControl>
+
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormError
+          message={form.formState.errors.root?.message}
+        />
+
+        <SubmitButton pending={pending}>
+          Sign in
+        </SubmitButton>
+
+        <p className="text-center text-sm text-muted-foreground">
+          Haven't verified your email?{" "}
+          <Link
+            href="/verify-email"
+            onClick={() =>
+              rememberVerificationEmail(form.getValues("email"))
+            }
+            className="font-medium text-primary hover:underline"
+          >
+            Verify email
+          </Link>
+        </p>
+      </form>
+    </Form>
+  );
 }
 
-export default Auth
+// SIGN UP
+
+function SignUpForm() {
+  const router = useRouter();
+  const { toast } = useToast();
+
+  const form = useForm<SignUpInput>({
+    resolver: zodResolver(signUpSchema),
+    defaultValues: {
+      displayName: "",
+      username: "",
+      email: "",
+      password: "",
+    },
+  });
+
+  const pending = form.formState.isSubmitting;
+
+  async function onSubmit(values: SignUpInput) {
+    form.clearErrors("root");
+
+    const formData = new FormData();
+
+    formData.set("displayName", values.displayName);
+    formData.set("username", values.username);
+    formData.set("email", values.email);
+    formData.set("password", values.password);
+
+    try {
+      const response = await signup(formData);
+
+      if (!response.success) {
+        form.setError("root", {
+          message: response.message,
+        });
+
+        return;
+      }
+
+      rememberVerificationEmail(values.email);
+
+      toast({
+        title: "Email verification",
+        description: response.message,
+      });
+
+      router.replace("/verify-email");
+    } catch {
+      form.setError("root", {
+        message: "Unable to create your account. Please try again.",
+      });
+    }
+  }
+
+  return (
+    <Form {...form}>
+      <form
+        onSubmit={form.handleSubmit(onSubmit)}
+        className="space-y-5"
+        noValidate
+      >
+        <FormField
+          control={form.control}
+          name="displayName"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Display name</FormLabel>
+
+              <FormControl>
+                <Input
+                  {...field}
+                  placeholder="Your full name"
+                  autoComplete="name"
+                  className="h-11"
+                  disabled={pending}
+                />
+              </FormControl>
+
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="username"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Username</FormLabel>
+
+              <FormControl>
+                <Input
+                  {...field}
+                  placeholder="your_username"
+                  autoComplete="username"
+                  className="h-11"
+                  disabled={pending}
+                />
+              </FormControl>
+
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="email"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Email</FormLabel>
+
+              <FormControl>
+                <Input
+                  {...field}
+                  type="email"
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  className="h-11"
+                  disabled={pending}
+                />
+              </FormControl>
+
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="password"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Password</FormLabel>
+
+              <FormControl>
+                <PasswordInput
+                  {...field}
+                  autoComplete="new-password"
+                  placeholder="Create a password"
+                  className="h-11"
+                  disabled={pending}
+                />
+              </FormControl>
+
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Use at least 8 characters, including an
+                uppercase letter, lowercase letter, number and
+                special character.
+              </p>
+
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormError
+          message={form.formState.errors.root?.message}
+        />
+
+        <SubmitButton pending={pending}>
+          Create account
+        </SubmitButton>
+      </form>
+    </Form>
+  );
+}
+
+// SHARED AUTHENTICATION CARD
+
+export default function Auth({
+  authType,
+  oauthError,
+}: AuthProps) {
+  const isSignup = authType === "sign-up";
+
+  return (
+    <Card className="w-full max-w-md shadow-sm">
+      <CardHeader className="space-y-2">
+        <CardTitle className="text-2xl font-bold tracking-tight">
+          {isSignup ? "Create your account" : "Welcome back"}
+        </CardTitle>
+
+        <CardDescription>
+          {isSignup
+            ? "Join the DevNexus developer community."
+            : "Sign in to your DevNexus workspace."}
+        </CardDescription>
+      </CardHeader>
+
+      <CardContent>
+        {oauthError && (
+          <p
+            role="alert"
+            className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+          >
+            {oauthError}
+          </p>
+        )}
+
+        {isSignup ? <SignUpForm /> : <SignInForm />}
+      </CardContent>
+
+      <CardFooter className="flex flex-col gap-4 pt-2">
+        <GithubOAuthButton />
+
+        <p className="text-sm text-muted-foreground">
+          {isSignup
+            ? "Already have an account?"
+            : "Don't have an account?"}{" "}
+
+          <Link
+            href={isSignup ? "/signin" : "/signup"}
+            className="font-medium text-primary hover:underline"
+          >
+            {isSignup ? "Sign in" : "Sign up"}
+          </Link>
+        </p>
+      </CardFooter>
+    </Card>
+  );
+}

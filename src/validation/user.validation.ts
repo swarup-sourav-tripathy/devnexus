@@ -5,7 +5,7 @@ import {
   hasPatch,
   httpUrlSchema,
   idSchema,
-  requiredText,
+  displayNameSchema,
   tagsSchema,
   tagSchema,
   usernameSchema,
@@ -14,7 +14,7 @@ import {
 
 const profileFields = z
   .object({
-    displayName: requiredText(80).optional(),
+    displayName: displayNameSchema.optional(),
 
     bio: z.string().trim().max(500).optional(),
 

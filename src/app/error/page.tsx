@@ -1,12 +1,10 @@
-import ErrorPage from "@/components/Error/Error"
+import ErrorPage from "@/components/Error/Error";
 
-
-const page = () => {
+export default function Page() {
   return (
-    <>
-        <ErrorPage status="" errorMessage="Oops!! Something Went wrong" errorDetails="Try again later" />
-    </>
-  )
+    <ErrorPage
+      errorMessage="Something went wrong"
+      errorDetails="We couldn't complete your request. Please try again."
+    />
+  );
 }
-
-export default page

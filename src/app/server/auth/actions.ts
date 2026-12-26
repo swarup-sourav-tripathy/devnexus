@@ -1,8 +1,7 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { User } from "@supabase/supabase-js";
 
 import { db } from "@/db";
@@ -17,14 +16,12 @@ import {
   signUpSchema,
 } from "@/validation/schema.validation";
 
-import { usernameSchema } from "@/validation/common.validation";
-import {
-  enqueueInitialProfileSync,
-} from "@/app/server/jobs/profile-sync";
 import {
   limitEmailAuth,
   limitPasswordUpdate,
+  limitGithubOAuth,
 } from "@/app/server/auth/auth-rate-limit";
+import { ensureProfile } from "./profile";
 
 // HELPER FUNCTIONS
 function formString(formData: FormData, key: string): string {
@@ -52,86 +49,6 @@ function isRateLimited(error: { status?: number; code?: string }) {
   );
 }
 
-
-// PROFILE INITIALIZATION
-async function ensureProfile(user: User) {
-  if (!user.email_confirmed_at) {
-    throw new Error("Email verification required");
-  }
-
-  const findProfile = async () => {
-    const [profile] = await db
-      .select({
-        id: profiles.id,
-        username: profiles.username,
-        displayName: profiles.displayName,
-      })
-      .from(profiles)
-      .where(eq(profiles.id, user.id))
-      .limit(1);
-
-    return profile;
-  };
-
-  const existingProfile = await findProfile();
-
-  if (existingProfile) {
-    return existingProfile;
-  }
-
-  // User metadata is untrusted input.
-  const parsedUsername = usernameSchema.safeParse(user.user_metadata?.username);
-
-  const fallbackUsername = `user_${user.id.replace(/-/g, "").slice(0, 25)}`;
-
-  const preferredUsername = parsedUsername.success
-    ? parsedUsername.data
-    : fallbackUsername;
-
-  const candidates = [
-    preferredUsername,
-    fallbackUsername,
-    `user_${randomUUID().replace(/-/g, "").slice(0, 25)}`,
-  ];
-
-  for (const username of new Set(candidates)) {
-    const profile = await db.transaction(async (tx) => {
-      await tx
-        .insert(profiles)
-        .values({
-          id: user.id,
-          username,
-          displayName: preferredUsername,
-        })
-        .onConflictDoNothing();
-
-      const [createdOrExistingProfile] = await tx
-        .select({
-          id: profiles.id,
-          username: profiles.username,
-          displayName: profiles.displayName,
-        })
-        .from(profiles)
-        .where(eq(profiles.id, user.id))
-        .limit(1);
-
-      if (createdOrExistingProfile) {
-        await enqueueInitialProfileSync(
-          tx,
-          createdOrExistingProfile.id,
-        );
-      }
-
-      return createdOrExistingProfile;
-    });
-
-    if (profile) {
-      return profile;
-    }
-  }
-
-  throw new Error("Unable to initialize profile");
-}
 
 // COMPLETE AUTHENTICATION
 async function completeAuthentication(
@@ -177,6 +94,7 @@ async function completeAuthentication(
 // SIGNUP
 export async function signup(formData: FormData) {
   const parsed = signUpSchema.safeParse({
+    displayName: formString(formData, "displayName"),
     username: formString(formData, "username"),
     email: formString(formData, "email"),
     password: formString(formData, "password"),
@@ -186,7 +104,12 @@ export async function signup(formData: FormData) {
     return failure(validationMessage(parsed.error));
   }
 
-  const { username, email, password } = parsed.data;
+  const {
+    displayName,
+    username,
+    email,
+    password,
+  } = parsed.data;
 
   const blocked = await limitEmailAuth(
     "signup",
@@ -218,6 +141,7 @@ export async function signup(formData: FormData) {
     options: {
       data: {
         username,
+        displayName,
       },
     },
   });
@@ -237,6 +161,14 @@ export async function signup(formData: FormData) {
         data: { email },
       };
     }
+
+  //   if (process.env.NODE_ENV === "development") {
+  //   console.error("[SIGNUP FAILED]", {
+  //     code: error.code,
+  //     status: error.status,
+  //     message: error.message,
+  //   });
+  // }
 
     return failure("Unable to register. Please try again.");
   }
@@ -515,4 +447,61 @@ export async function logout() {
     success: true as const,
     message: "Logout successful.",
   };
+}
+
+export async function signInWithGithub() {
+  try {
+    const blocked = await limitGithubOAuth();
+
+    if (blocked) {
+      return blocked;
+    }
+
+    const siteUrl =
+      process.env.NEXT_PUBLIC_SITE_URL ??
+      (
+        process.env.NODE_ENV === "development"
+          ? "http://localhost:3000"
+          : undefined
+      );
+
+    if (!siteUrl) {
+      throw new Error("Site URL is not configured");
+    }
+
+    const redirectTo = new URL(
+      "/auth/oauth/callback",
+      siteUrl,
+    ).toString();
+
+    const supabase = await createClient();
+
+    const { data, error } =
+      await supabase.auth.signInWithOAuth({
+        provider: "github",
+        options: {
+          redirectTo,
+          skipBrowserRedirect: true,
+          scopes: "user:email",
+        },
+      });
+
+    if (error || !data.url) {
+      return {
+        success: false as const,
+        message: "Unable to continue with GitHub.",
+      };
+    }
+
+    return {
+      success: true as const,
+      url: data.url,
+    };
+  } catch {
+    return {
+      success: false as const,
+      message:
+        "Authentication is temporarily unavailable.",
+    };
+  }
 }

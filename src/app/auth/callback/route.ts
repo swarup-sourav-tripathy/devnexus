@@ -1,13 +1,27 @@
-import { NextResponse, type NextRequest } from "next/server";
+import {
+  NextResponse,
+  type NextRequest,
+} from "next/server";
+
 import { createClient } from "@/utils/supabase/server";
+
+function invalidRecoveryLink(request: NextRequest) {
+  const url = new URL("/forget-pwd", request.url);
+
+  url.searchParams.set("error", "invalid-link");
+
+  const response = NextResponse.redirect(url);
+
+  response.headers.set("Cache-Control", "no-store");
+
+  return response;
+}
 
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code");
 
   if (!code) {
-    return NextResponse.redirect(
-      new URL("/error", request.url)
-    );
+    return invalidRecoveryLink(request);
   }
 
   const supabase = await createClient();
@@ -20,12 +34,14 @@ export async function GET(request: NextRequest) {
     !data.session ||
     !data.user?.email_confirmed_at
   ) {
-    return NextResponse.redirect(
-      new URL("/error", request.url)
-    );
+    return invalidRecoveryLink(request);
   }
 
-  return NextResponse.redirect(
-    new URL("/update-pwd", request.url)
+  const response = NextResponse.redirect(
+    new URL("/update-pwd", request.url),
   );
+
+  response.headers.set("Cache-Control", "no-store");
+
+  return response;
 }

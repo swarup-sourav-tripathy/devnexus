@@ -22,6 +22,13 @@
       "when": 1798216046862,
       "tag": "0002_add_reposts",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798307560670,
+      "tag": "0003_add_rich_text_documents",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { emailSchema, usernameSchema } from "./common.validation";
+import {
+  emailSchema,
+  usernameSchema,
+  displayNameSchema,
+} from "./common.validation";
 
 // New passwords only. Preserve the requested eight-character/complexity
 // policy and align it with the Supabase Auth dashboard configuration.
@@ -23,6 +27,7 @@ export const signInSchema = z
 
 export const signUpSchema = z
   .object({
+    displayName: displayNameSchema,
     username: usernameSchema,
     email: emailSchema,
     password: newPasswordSchema,

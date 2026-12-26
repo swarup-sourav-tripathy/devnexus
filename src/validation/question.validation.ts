@@ -10,12 +10,30 @@ import {
   tagsSchema,
   uniqueIdsSchema,
 } from "./common.validation";
+import {
+  richTextDocumentSchema,
+} from "./rich-text.validation";
 
 export const createQuestionSchema = z
   .object({
-    title: requiredText(VALIDATION_LIMITS.questionTitle, 5),
-    description: contentSchema(VALIDATION_LIMITS.questionDescription),
-    tags: tagsSchema(VALIDATION_LIMITS.questionTags, 1),
+    title: requiredText(
+      VALIDATION_LIMITS.questionTitle,
+      5,
+    ),
+
+    description: contentSchema(
+      VALIDATION_LIMITS.questionDescription,
+    ),
+
+    descriptionDocument: richTextDocumentSchema(
+      VALIDATION_LIMITS.questionDescription,
+    ).optional(),
+
+    tags: tagsSchema(
+      VALIDATION_LIMITS.questionTags,
+      1,
+    ),
+
     imageIds: uniqueIdsSchema(10).optional(),
   })
   .strict();

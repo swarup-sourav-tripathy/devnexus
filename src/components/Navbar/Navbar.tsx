@@ -1,106 +1,193 @@
-"use client"
-import { useState } from 'react'
-import { ModeToggle } from '../Toggle'
-// import { createClient } from '@/utils/supabase/client'
-import { logout } from '@/app/server/auth/actions'
-import { useToast } from '../ui/use-toast'
-import { ToastAction } from '../ui/toast'
-import { useRouter } from 'next/navigation'
-import Image from 'next/image'
+"use client";
 
+import { useState } from "react";
+import Link from "next/link";
 
-const Navbar = ({ loggedIn, isNew }: { loggedIn: Boolean, isNew: Boolean }) => {
-    const { toast } = useToast()
-    const router = useRouter()
-    const [loading, setLoading] = useState(false)
+import {
+  Home,
+  LogOut,
+  Loader2,
+} from "lucide-react";
 
-    const handlelogout = async () => {
-        setLoading(true)
-        const response = await logout();
-        if (!response.success) {
-            toast({
-                title: "Uh oh! Something went wrong.",
-                description: response.message,
-                action: <ToastAction altText="Try again">Try again</ToastAction>,
-            })
-            setLoading(false)
-        } else {
-            toast({
-                title: "Logout successful",
-            })
-            setLoading(false)
-            router.push("/Login")
-        }
-    }
-    const handlelogin = () => {
-        router.push("/Login")
-    }
-    return (
-        <>
-                    <>
-                        <div className="navbar bg-transparent ">
-                            <div className="flex-1 cursor-pointer select-none">
-                                <a className="m-2 text-xl font-semibold">Fix Overflow</a>
-                            </div>
-                            <div className="flex-none gap-2">
-                                <div className="form-control">
-                                    <input name='search-bar' type="text" placeholder="Search" className="input input-bordered w-24 md:w-auto bg-transparent" />
-                                </div>
-                                <ModeToggle />
+import type { CommunityViewer } from
+  "@/app/server/auth/community-viewer";
 
-                                <div className="dropdown dropdown-end">
+import { Brand } from "@/components/branding/brand";
+import { ModeToggle } from "@/components/mode-toggle";
+import GlobalSearch from "./GlobalSearch";
+import NotificationBell from "./NotificationBell";
 
-                                    <div tabIndex={0} role="button" className="btn btn-ghost btn-circle avatar">
-                                        <div className="w-10 rounded-full">
-                                            <Image
-                                                alt="User Logo"
-                                                src="https://ui-avatars.com/api/?name=Bharat+Panigrahi"
-                                                width={32}    
-                                                height={32}    
-                                            />
-                                        </div>
-                                    </div>
+import { Button } from "@/components/ui/button";
 
+import {
+  Avatar,
+  AvatarImage,
+  AvatarFallback,
+} from "@/components/ui/avatar";
 
-                                    <div>
-                                        <ul
-                                            tabIndex={0}
-                                            className="menu menu-sm dropdown-content bg-transparent rounded-box z-[1] mt-3 w-52 p-2 shadow">
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
-                                            <li>
-                                                <a className="justify-between text-black dark:text-white">
-                                                    Profile
-                                                    <span className="bg-transparent text-black dark:text-white">{isNew ? "New" : ""}</span>
-                                                </a>
-                                            </li>
+import { useToast } from "@/components/ui/use-toast";
+import { useAuth } from "@/providers/auth-provider";
+import { getInitials } from "@/helper/getInitials";
 
-                                            <li className='text-black dark:text-white'><a>Settings</a></li>
-
-                                            <li className='text-black dark:text-white'>
-                                                <a className={`justify-between ${loading ? 'opacity-50 cursor-not-allowed' : ""}`} onClick={loggedIn ? handlelogout : handlelogin}>
-                                                    {loggedIn ? (
-                                                        <>
-                                                            Logout
-                                                            {loading && <span className="loading loading-spinner loading-xs"></span>}
-                                                        </>
-                                                    ) : (
-                                                        "SignIn"
-                                                    )}
-                                                </a>
-
-                                            </li>
-
-                                        </ul>
-                                    </div>
-
-
-                                </div>
-                            </div>
-                        </div>
-                    </>
-
-        </>
-    )
+interface NavbarProps {
+  viewer: CommunityViewer;
 }
 
-export default Navbar
+export default function Navbar({
+  viewer,
+}: NavbarProps) {
+  const { signOut } = useAuth();
+  const { toast } = useToast();
+
+  const [loading, setLoading] = useState(false);
+
+  const initials = getInitials(
+    viewer.displayName,
+    viewer.username,
+  );
+
+  async function handleLogout() {
+    if (loading) return;
+
+    setLoading(true);
+
+    try {
+      await signOut();
+    } catch {
+      toast({
+        variant: "destructive",
+        title: "Unable to sign out",
+        description: "Please try again.",
+      });
+
+      setLoading(false);
+    }
+  }
+
+  return (
+    <header
+      className="sticky top-0 z-40 border-b
+        bg-background/95 backdrop-blur"
+    >
+      <div
+        className="mx-auto flex max-w-screen-2xl flex-wrap
+          items-center justify-between gap-3 px-4 py-3
+          sm:h-16 sm:flex-nowrap sm:px-6 sm:py-0"
+      >
+        <Brand href="/home" />
+
+        <div
+          className="order-last w-full sm:order-none
+            sm:mx-6 sm:max-w-lg sm:flex-1"
+        >
+          <GlobalSearch />
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          <NotificationBell />
+
+          <ModeToggle />
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Open account menu"
+                className="relative h-10 w-10 rounded-full"
+              >
+                <Avatar className="h-10 w-10">
+                  {viewer.avatarUrl && (
+                    <AvatarImage
+                      src={viewer.avatarUrl}
+                      alt={viewer.displayName}
+                    />
+                  )}
+
+                  <AvatarFallback
+                    className="bg-primary/10
+                      font-semibold text-primary"
+                  >
+                    {initials}
+                  </AvatarFallback>
+                </Avatar>
+              </Button>
+            </DropdownMenuTrigger>
+
+            <DropdownMenuContent
+              align="end"
+              sideOffset={8}
+              className="w-64"
+            >
+              <DropdownMenuLabel>
+                <div className="flex flex-col gap-1">
+                  <p className="truncate font-semibold">
+                    {viewer.displayName}
+                  </p>
+
+                  <p
+                    className="truncate text-xs
+                      font-normal text-muted-foreground"
+                  >
+                    @{viewer.username}
+                  </p>
+
+                  <p
+                    className="truncate text-xs
+                      font-normal text-muted-foreground"
+                  >
+                    {viewer.email}
+                  </p>
+                </div>
+              </DropdownMenuLabel>
+
+              <DropdownMenuSeparator />
+
+              <DropdownMenuItem asChild>
+                <Link
+                  href="/home"
+                  className="cursor-pointer"
+                >
+                  <Home className="mr-2 h-4 w-4" />
+                  Home
+                </Link>
+              </DropdownMenuItem>
+
+              <DropdownMenuSeparator />
+
+              <DropdownMenuItem
+                disabled={loading}
+                onSelect={(event) => {
+                  event.preventDefault();
+                  void handleLogout();
+                }}
+                className="cursor-pointer text-destructive
+                  focus:text-destructive"
+              >
+                {loading ? (
+                  <Loader2
+                    className="mr-2 h-4 w-4 animate-spin"
+                  />
+                ) : (
+                  <LogOut className="mr-2 h-4 w-4" />
+                )}
+
+                {loading ? "Signing out..." : "Sign out"}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
+    </header>
+  );
+}

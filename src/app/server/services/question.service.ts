@@ -21,6 +21,12 @@ import { ApiError } from "@/app/server/utils/api-error";
 import { DEFAULT_PAGE_SIZE, paginate } from "@/app/server/utils/pagination";
 import { validate } from "@/app/server/utils/validation";
 import {
+  VALIDATION_LIMITS,
+} from "@/validation/common.validation";
+import {
+  resolveContentWrite,
+} from "@/app/server/utils/rich-text";
+import {
   questionCursorSchema,
   type CreateQuestionInput,
   type QuestionCursorInput,
@@ -139,7 +145,12 @@ export async function findQuestionById(
   viewerId: string,
 ): Promise<Question> {
   const [row] = await db
-    .select(selection(viewerId))
+    .select({
+      ...selection(viewerId),
+
+      descriptionDocument:
+        questions.descriptionDocument,
+    })
     .from(questions)
     .where(eq(questions.id, id))
     .limit(1);
@@ -295,6 +306,11 @@ export async function createQuestion(
   input: CreateQuestionInput,
 ): Promise<Question> {
   noAttachments(input.imageIds);
+  const body = resolveContentWrite(
+    input.description,
+    input.descriptionDocument,
+    VALIDATION_LIMITS.questionDescription,
+  );
   const id = await db.transaction(async (tx) => {
     await ensureActor(tx, userId);
     const [q] = await tx
@@ -302,7 +318,8 @@ export async function createQuestion(
       .values({
         authorId: userId,
         title: input.title,
-        description: input.description,
+        description: body.text,
+        descriptionDocument: body.document,
       })
       .returning({ id: questions.id });
     if (!q)
@@ -323,6 +340,11 @@ export async function updateQuestion(
   input: UpdateQuestionInput,
 ): Promise<Question> {
   noAttachments(input.imageIds);
+  const body = resolveContentWrite(
+    input.description,
+    input.descriptionDocument,
+    VALIDATION_LIMITS.questionDescription,
+  );
   await db.transaction(async (tx) => {
     const q = await lockQuestion(tx, id);
     if (q.authorId !== userId)
@@ -335,7 +357,10 @@ export async function updateQuestion(
       updatedAt: new Date(),
     };
     if (input.title !== undefined) patch.title = input.title;
-    if (input.description !== undefined) patch.description = input.description;
+    if (body !== undefined) {
+      patch.description = body.text;
+      patch.descriptionDocument = body.document;
+    }
 
     await tx.update(questions).set(patch).where(eq(questions.id, id));
 

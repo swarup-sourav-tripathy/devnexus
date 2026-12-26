@@ -52,6 +52,8 @@ export const httpUrlSchema = z
 export const requiredText = (max: number, min = 1) =>
   z.string().trim().min(min, `Enter at least ${min} character(s)`).max(max);
 
+export const displayNameSchema = requiredText(80);
+
 // Preserve editor/code whitespace. Reject empty plain strings.
 // Rich text still needs format-aware validation/sanitization on the server.
 export const contentSchema = (max: number) =>

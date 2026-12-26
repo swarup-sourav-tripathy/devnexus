@@ -1,16 +1,25 @@
 import type { ContentType } from "@/types/content";
+import type {
+  RichTextDocument,
+  RichTextValue,
+} from "@/lib/rich-text";
 import { create } from "zustand";
 import { devtools, persist } from "zustand/middleware";
 
 interface QuestionDraft {
   title: string;
   description: string;
+  descriptionDocument?: RichTextDocument;
   tags: string[];
 }
 
 interface UserDraft {
   question: QuestionDraft;
   answers: Record<string, string>;
+  answerDocuments?: Record<
+    string,
+    RichTextDocument
+  >;
 }
 
 interface DraftState {
@@ -28,6 +37,11 @@ interface DraftState {
     description: string
   ) => void;
 
+  setQuestionDraftContent: (
+    userId: string,
+    value: RichTextValue,
+  ) => void;
+
   setTags: (userId: string, tags: string[]) => void;
 
   addTag: (userId: string, tag: string) => void;
@@ -38,6 +52,12 @@ interface DraftState {
     userId: string,
     questionId: string,
     answer: string
+  ) => void;
+
+  setAnswerDraftContent: (
+    userId: string,
+    questionId: string,
+    value: RichTextValue,
   ) => void;
 
   resetQuestionDraft: (userId: string) => void;
@@ -115,6 +135,31 @@ export const useDraftStore = create<DraftState>()(
                   question: {
                     ...draft.question,
                     description,
+                    descriptionDocument: undefined,
+                  },
+                },
+              },
+            };
+          }),
+
+        setQuestionDraftContent: (userId, value) =>
+          set((state) => {
+            const draft =
+              state.drafts[userId] ?? createEmptyDraft();
+
+            return {
+              drafts: {
+                ...state.drafts,
+
+                [userId]: {
+                  ...draft,
+
+                  question: {
+                    ...draft.question,
+
+                    description: value.text,
+
+                    descriptionDocument: value.document,
                   },
                 },
               },
@@ -203,6 +248,12 @@ export const useDraftStore = create<DraftState>()(
             const draft =
               state.drafts[userId] ?? createEmptyDraft();
 
+            const answerDocuments = {
+              ...draft.answerDocuments,
+            };
+
+            delete answerDocuments[questionId];
+
             return {
               drafts: {
                 ...state.drafts,
@@ -211,6 +262,37 @@ export const useDraftStore = create<DraftState>()(
                   answers: {
                     ...draft.answers,
                     [questionId]: answer,
+                  },
+                  answerDocuments,
+                },
+              },
+            };
+          }),
+
+        setAnswerDraftContent: (
+          userId,
+          questionId,
+          value,
+        ) =>
+          set((state) => {
+            const draft =
+              state.drafts[userId] ?? createEmptyDraft();
+
+            return {
+              drafts: {
+                ...state.drafts,
+
+                [userId]: {
+                  ...draft,
+
+                  answers: {
+                    ...draft.answers,
+                    [questionId]: value.text,
+                  },
+
+                  answerDocuments: {
+                    ...draft.answerDocuments,
+                    [questionId]: value.document,
                   },
                 },
               },
@@ -241,7 +323,12 @@ export const useDraftStore = create<DraftState>()(
 
             const answers = { ...draft.answers };
 
+            const answerDocuments = {
+              ...draft.answerDocuments,
+            };
+
             delete answers[questionId];
+            delete answerDocuments[questionId];
 
             return {
               drafts: {
@@ -249,6 +336,7 @@ export const useDraftStore = create<DraftState>()(
                 [userId]: {
                   ...draft,
                   answers,
+                  answerDocuments,
                 },
               },
             };

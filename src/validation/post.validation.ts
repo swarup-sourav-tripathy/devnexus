@@ -11,6 +11,9 @@ import {
   tagsSchema,
   uniqueIdsSchema,
 } from "./common.validation";
+import {
+  richTextDocumentSchema,
+} from "./rich-text.validation";
 
 const categorySchema = z.enum([
   "discussion",
@@ -26,6 +29,11 @@ export const createPostSchema = z
     content: contentSchema(
       VALIDATION_LIMITS.postContent,
     ),
+
+    contentDocument: richTextDocumentSchema(
+      VALIDATION_LIMITS.postContent,
+    ).optional(),
+
     tags: tagsSchema(
       VALIDATION_LIMITS.questionTags,
     ),

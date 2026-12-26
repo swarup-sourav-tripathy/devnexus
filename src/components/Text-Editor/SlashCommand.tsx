@@ -1,3 +1,5 @@
+"use client";
+
 import {
   CheckSquare,
   Code,
@@ -6,62 +8,49 @@ import {
   Heading3,
   List,
   ListOrdered,
-  MessageSquarePlus,
+  Minus,
   Text,
   TextQuote,
 } from "lucide-react";
-import { createSuggestionItems, Command, renderItems } from "novel";
+
+import {
+  createSuggestionItems,
+  Command,
+  renderItems,
+} from "novel";
 
 export const suggestionItems = createSuggestionItems([
   {
-    title: "Send Feedback",
-    description: "Let us know how we can improve.",
-    icon: <MessageSquarePlus size={18} />,
-    command: ({ editor, range }) => {
-      editor.chain().focus().deleteRange(range).run();
-      window.open("/feedback", "_blank");
-    },
-  },
-  {
     title: "Text",
-    description: "Just start typing with plain text.",
-    searchTerms: ["p", "paragraph"],
+    description: "Write a paragraph",
+    searchTerms: ["paragraph", "text"],
     icon: <Text size={18} />,
     command: ({ editor, range }) => {
       editor
         .chain()
         .focus()
         .deleteRange(range)
-        .toggleNode("paragraph", "paragraph")
+        .setParagraph()
         .run();
     },
   },
   {
-    title: "To-do List",
-    description: "Track tasks with a to-do list.",
-    searchTerms: ["todo", "task", "list", "check", "checkbox"],
-    icon: <CheckSquare size={18} />,
-    command: ({ editor, range }) => {
-      editor.chain().focus().deleteRange(range).toggleTaskList().run();
-    },
-  },
-  {
     title: "Heading 1",
-    description: "Big section heading.",
-    searchTerms: ["title", "big", "large"],
+    description: "Create a main heading",
+    searchTerms: ["title", "large"],
     icon: <Heading1 size={18} />,
     command: ({ editor, range }) => {
       editor
         .chain()
         .focus()
         .deleteRange(range)
-        .setNode("heading", { level: 1 })
+        .setHeading({ level: 1 })
         .run();
     },
   },
   {
     title: "Heading 2",
-    description: "Medium section heading.",
+    description: "Create a section heading",
     searchTerms: ["subtitle", "medium"],
     icon: <Heading2 size={18} />,
     command: ({ editor, range }) => {
@@ -69,13 +58,13 @@ export const suggestionItems = createSuggestionItems([
         .chain()
         .focus()
         .deleteRange(range)
-        .setNode("heading", { level: 2 })
+        .setHeading({ level: 2 })
         .run();
     },
   },
   {
     title: "Heading 3",
-    description: "Small section heading.",
+    description: "Create a smaller heading",
     searchTerms: ["subtitle", "small"],
     icon: <Heading3 size={18} />,
     command: ({ editor, range }) => {
@@ -83,49 +72,93 @@ export const suggestionItems = createSuggestionItems([
         .chain()
         .focus()
         .deleteRange(range)
-        .setNode("heading", { level: 3 })
+        .setHeading({ level: 3 })
         .run();
     },
   },
   {
     title: "Bullet List",
-    description: "Create a simple bullet list.",
-    searchTerms: ["unordered", "point"],
+    description: "Create an unordered list",
+    searchTerms: ["bullet", "unordered"],
     icon: <List size={18} />,
     command: ({ editor, range }) => {
-      editor.chain().focus().deleteRange(range).toggleBulletList().run();
-    },
-  },
-  {
-    title: "Numbered List",
-    description: "Create a list with numbering.",
-    searchTerms: ["ordered"],
-    icon: <ListOrdered size={18} />,
-    command: ({ editor, range }) => {
-      editor.chain().focus().deleteRange(range).toggleOrderedList().run();
-    },
-  },
-  {
-    title: "Quote",
-    description: "Capture a quote.",
-    searchTerms: ["blockquote"],
-    icon: <TextQuote size={18} />,
-    command: ({ editor, range }) =>
       editor
         .chain()
         .focus()
         .deleteRange(range)
-        .toggleNode("paragraph", "paragraph")
-        .toggleBlockquote()
-        .run(),
+        .toggleBulletList()
+        .run();
+    },
   },
   {
-    title: "Code",
-    description: "Capture a code snippet.",
-    searchTerms: ["codeblock"],
+    title: "Numbered List",
+    description: "Create an ordered list",
+    searchTerms: ["ordered", "numbered"],
+    icon: <ListOrdered size={18} />,
+    command: ({ editor, range }) => {
+      editor
+        .chain()
+        .focus()
+        .deleteRange(range)
+        .toggleOrderedList()
+        .run();
+    },
+  },
+  {
+    title: "Task List",
+    description: "Create a checklist",
+    searchTerms: ["todo", "task", "checkbox"],
+    icon: <CheckSquare size={18} />,
+    command: ({ editor, range }) => {
+      editor
+        .chain()
+        .focus()
+        .deleteRange(range)
+        .toggleTaskList()
+        .run();
+    },
+  },
+  {
+    title: "Quote",
+    description: "Insert a blockquote",
+    searchTerms: ["quote", "blockquote"],
+    icon: <TextQuote size={18} />,
+    command: ({ editor, range }) => {
+      editor
+        .chain()
+        .focus()
+        .deleteRange(range)
+        .toggleBlockquote()
+        .run();
+    },
+  },
+  {
+    title: "Code Block",
+    description: "Write a formatted code snippet",
+    searchTerms: ["code", "programming", "snippet"],
     icon: <Code size={18} />,
-    command: ({ editor, range }) =>
-      editor.chain().focus().deleteRange(range).toggleCodeBlock().run(),
+    command: ({ editor, range }) => {
+      editor
+        .chain()
+        .focus()
+        .deleteRange(range)
+        .setCodeBlock()
+        .run();
+    },
+  },
+  {
+    title: "Divider",
+    description: "Separate content sections",
+    searchTerms: ["horizontal", "separator", "line"],
+    icon: <Minus size={18} />,
+    command: ({ editor, range }) => {
+      editor
+        .chain()
+        .focus()
+        .deleteRange(range)
+        .setHorizontalRule()
+        .run();
+    },
   },
 ]);
 

@@ -8,7 +8,12 @@ import { getFeed } from "@/services/feed.service";
 
 import { useUIStore } from "@/store/ui.store";
 
-export function useFeed(limit = 20) {
+import type { FeedScope } from "@/types/api";
+
+export function useFeed(
+  limit = 20,
+  feedScope: FeedScope = "personalized",
+) {
   const { user, isReady, scope } = useAccountScope();
 
   const selectedType = useUIStore(
@@ -24,6 +29,7 @@ export function useFeed(limit = 20) {
     queryKey: [
       ...scope,
       "feed",
+      feedScope,
       limit,
       contentType,
     ],
@@ -36,6 +42,7 @@ export function useFeed(limit = 20) {
           cursor: pageParam,
           limit,
           contentType,
+          scope: feedScope,
         },
         signal
       ),

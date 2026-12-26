@@ -1,94 +1,213 @@
-"use client"
-import * as React from "react"
-import { Button } from "@/components/ui/button"
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+
 import {
-    Card,
-    CardContent,
-    CardHeader,
-    CardTitle,
-} from "@/components/ui/card"
-import { zodResolver } from "@hookform/resolvers/zod"
-import { useForm } from "react-hook-form"
-import { emailSentSchema, emailSentSchemaType } from "@/validation/schemaValidation"
+  Mail,
+  Loader2,
+  ArrowLeft,
+  CheckCircle2,
+} from "lucide-react";
+
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
 import {
-    Form,
-    FormControl,
-    FormField,
-    FormItem,
-    FormLabel,
-    FormMessage,
-} from "@/components/ui/form"
-import { Input } from "@/components/ui/input"
-import { useToast } from "@/components/ui/use-toast"
-import { ToastAction } from "@/components/ui/toast"
-import { useRouter } from "next/navigation"
-import { resetPassword } from "@/app/server/auth/actions"
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+  CardFooter,
+} from "@/components/ui/card";
 
-const ForgetPwd = () => {
-    const router = useRouter()
-    const form = useForm<emailSentSchemaType>({
-        resolver: zodResolver(emailSentSchema),
-        defaultValues: {
-            email: ""
-        },
-    })
+import {
+  Form,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormControl,
+  FormMessage,
+} from "@/components/ui/form";
 
-    const { toast } = useToast()
-    const [loading, setLoading] = React.useState(false)
+import {
+  forgotPasswordSchema,
+  type EmailSentInput,
+} from "@/validation/schema.validation";
 
-    async function onSubmit() {
-        setLoading(true)
-        const formData = new FormData()
-        formData.append("email", form.getValues("email"))
-        const response = await resetPassword(formData)
-        if (!response.success) {
-            toast({
-                title: "Uh oh! Something went wrong.",
-                description: response.message,
-                action: <ToastAction altText="Try again">Try again</ToastAction>,
-            })
-        } else {
-            toast({
-                title: response.message,
-            })
-            form.reset()
-            router.push("/Login")
-        }
-        
-        setLoading(false)
-    }
+import { resetPassword } from "@/app/server/auth/actions";
 
-    return (
-        <>
-            <div className="h-screen flex justify-center items-center">
-                <Card className="w-[350px]">
-                    <CardHeader>
-                        <CardTitle>Password Update</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <Form {...form}>
-                            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-                                <FormField
-                                    control={form.control}
-                                    name="email"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>Email</FormLabel>
-                                            <FormControl>
-                                                <Input placeholder="∙∙∙∙∙∙∙∙" type="text" {...field} onBlur={() => form.trigger("email")} />
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
-                                <Button type="submit" className="w-full" >{loading ? (<span className="loading loading-dots loading-sm"></span>) : "Send"}</Button>
-                            </form>
-                        </Form>
-                    </CardContent>
-                </Card>
-            </div>
-        </>
-    )
+interface ForgetPwdProps {
+  invalidLink?: boolean;
 }
 
-export default ForgetPwd
+export default function ForgetPwd({
+  invalidLink = false,
+}: ForgetPwdProps) {
+  const [sentMessage, setSentMessage] =
+    useState<string | null>(null);
+
+  const form = useForm<EmailSentInput>({
+    resolver: zodResolver(forgotPasswordSchema),
+    defaultValues: {
+      email: "",
+    },
+  });
+
+  const pending = form.formState.isSubmitting;
+
+  async function onSubmit(values: EmailSentInput) {
+    form.clearErrors("root");
+
+    const formData = new FormData();
+    formData.set("email", values.email);
+
+    try {
+      const response = await resetPassword(formData);
+
+      if (!response.success) {
+        form.setError("root", {
+          message: response.message,
+        });
+
+        return;
+      }
+
+      setSentMessage(response.message);
+    } catch {
+      form.setError("root", {
+        message:
+          "Unable to process your request. Please try again.",
+      });
+    }
+  }
+
+  return (
+    <Card className="w-full max-w-md shadow-sm">
+      <CardHeader className="space-y-3">
+        <div
+          className="flex h-12 w-12 items-center
+            justify-center rounded-xl bg-accent
+            text-accent-foreground"
+        >
+          {sentMessage ? (
+            <CheckCircle2 className="h-6 w-6" />
+          ) : (
+            <Mail className="h-6 w-6" />
+          )}
+        </div>
+
+        <CardTitle className="text-2xl font-bold tracking-tight">
+          {sentMessage
+            ? "Check your email"
+            : "Forgot your password?"}
+        </CardTitle>
+
+        <CardDescription>
+          {sentMessage ??
+            "Enter your registered email address to request a password reset link."}
+        </CardDescription>
+      </CardHeader>
+
+      <CardContent>
+        {sentMessage ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            onClick={() => {
+              setSentMessage(null);
+              form.reset();
+            }}
+          >
+            Use another email
+          </Button>
+        ) : (
+          <Form {...form}>
+            <form
+              onSubmit={form.handleSubmit(onSubmit)}
+              className="space-y-5"
+              noValidate
+            >
+              {invalidLink && (
+                <p
+                  role="alert"
+                  className="rounded-md bg-destructive/10
+                    p-3 text-sm text-destructive
+                    dark:text-red-300"
+                >
+                  Your recovery link is invalid or expired.
+                  Please request a new one.
+                </p>
+              )}
+
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Email address</FormLabel>
+
+                    <FormControl>
+                      <Input
+                        {...field}
+                        type="email"
+                        autoComplete="email"
+                        placeholder="you@example.com"
+                        className="h-11"
+                        disabled={pending}
+                      />
+                    </FormControl>
+
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {form.formState.errors.root?.message && (
+                <p
+                  role="alert"
+                  className="rounded-md bg-destructive/10
+                    p-3 text-sm text-destructive
+                    dark:text-red-300"
+                >
+                  {form.formState.errors.root.message}
+                </p>
+              )}
+
+              <Button
+                type="submit"
+                className="h-11 w-full"
+                disabled={pending}
+              >
+                {pending ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Sending...
+                  </>
+                ) : (
+                  "Send reset link"
+                )}
+              </Button>
+            </form>
+          </Form>
+        )}
+      </CardContent>
+
+      <CardFooter className="justify-center border-t pt-6">
+        <Link
+          href="/signin"
+          className="inline-flex items-center gap-2
+            text-sm font-medium text-primary hover:underline"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to sign in
+        </Link>
+      </CardFooter>
+    </Card>
+  );
+}

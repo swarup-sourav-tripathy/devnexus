@@ -1,22 +1,61 @@
+import Link from "next/link";
+import {
+  AlertCircle,
+  ArrowLeft,
+} from "lucide-react";
 
-const ErrorPage =  ({ status = "", errorMessage = "", errorDetails = "" }: { status: string, errorMessage: string, errorDetails: string }) => {
+import { Button } from "@/components/ui/button";
 
-
-  return (
-    <div className="h-screen flex justify-center items-center">
-      <div className="py-10">
-        <div className="text-center">
-          <p className="text-base font-semibold text-black dark:text-white">{status}</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-black sm:text-5xl dark:text-white ">
-            {errorMessage}
-          </h1>
-          <p className="mt-4 text-base leading-7 text-gray-600 dark:text-white">
-            {errorDetails}
-          </p>
-        </div>
-      </div>
-    </div>
-  );
+interface ErrorPageProps {
+  status?: string;
+  errorMessage?: string;
+  errorDetails?: string;
+  actionHref?: string;
+  actionLabel?: string;
 }
 
-export default ErrorPage;
+export default function ErrorPage({
+  status,
+  errorMessage = "Something went wrong",
+  errorDetails = "Please try again later.",
+  actionHref = "/",
+  actionLabel = "Back to home",
+}: ErrorPageProps) {
+  return (
+    <main
+      className="flex min-h-dvh items-center
+        justify-center px-6 py-12"
+    >
+      <div className="w-full max-w-md text-center">
+        <div
+          className="mx-auto flex h-16 w-16 items-center
+            justify-center rounded-2xl bg-accent
+            text-accent-foreground"
+        >
+          <AlertCircle className="h-8 w-8" />
+        </div>
+
+        {status && (
+          <p className="mt-6 text-sm font-semibold text-primary">
+            {status}
+          </p>
+        )}
+
+        <h1 className="mt-4 text-3xl font-bold tracking-tight">
+          {errorMessage}
+        </h1>
+
+        <p className="mt-4 leading-relaxed text-muted-foreground">
+          {errorDetails}
+        </p>
+
+        <Button asChild className="mt-8">
+          <Link href={actionHref}>
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            {actionLabel}
+          </Link>
+        </Button>
+      </div>
+    </main>
+  );
+}
