@@ -10,6 +10,7 @@ import type {
   PostInput,
   Page,
   PostFilters,
+  ContentViewResult,
 } from "@/types/api";
 
 export type { PostFilters } from "@/types/api";
@@ -66,4 +67,12 @@ export const likePost = ({
   api<Post>(
     `/api/posts/${idPath(id)}/like`,
     json("PUT", { liked })
+  );
+
+export const incrementPostView = (
+  id: string,
+) =>
+  api<ContentViewResult>(
+    `/api/posts/${idPath(id)}/view`,
+    json("POST"),
   );

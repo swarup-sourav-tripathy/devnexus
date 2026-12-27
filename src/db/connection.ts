@@ -17,10 +17,29 @@ const client =
   globalDb.devnexusPostgres ??
   postgres(databaseUrl, {
     prepare: false,
-    max: 2,
+
+    // Connection pool capacity.
+    max: process.env.NODE_ENV === "development" ? 4 : 2,
+
+    // Avoid stacking multiple queries on one connection.
+    max_pipeline: 1,
+
+    // Connection lifecycle.
     idle_timeout: 20,
     connect_timeout: 10,
+
+    // Bound connection waiting and query execution.
+    queue_timeout: 10,
+    query_timeout: 20,
+
+    // Close unresponsive connections when cancellation fails.
+    cancel_timeout: 5,
+
     ssl: "require",
+
+    connection: {
+      application_name: "devnexus",
+    },
   });
 
 if (process.env.NODE_ENV !== "production") {

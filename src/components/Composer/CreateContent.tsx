@@ -26,6 +26,7 @@ import {
 } from "react-hook-form";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -80,6 +81,11 @@ import {
 } from "@/lib/rich-text";
 
 import { cn } from "@/lib/utils";
+import { rememberPublishedItem } from "@/lib/published-feed";
+
+import { useUIStore } from "@/store/ui.store";
+
+import type { FeedAuthor } from "@/types/api";
 
 import type {
   ContentType,
@@ -158,11 +164,13 @@ function restoreDraft(
 }
 
 function ComposerForm({
-  userId,
+  author,
 }: {
-  userId: string;
+  author: FeedAuthor;
 }) {
+  const userId = author.id;
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   const { toast } = useToast();
 
@@ -367,8 +375,9 @@ function ComposerForm({
     submitLock.current = true;
 
     try {
-      if (input.contentType === "doubt") {
-        await createQuestion.mutateAsync({
+      const published =
+        input.contentType === "doubt"
+          ? await createQuestion.mutateAsync({
           title: input.title,
 
           description: input.description,
@@ -377,9 +386,8 @@ function ComposerForm({
             input.descriptionDocument,
 
           tags: input.tags,
-        });
-      } else {
-        await createPost.mutateAsync({
+            })
+          : await createPost.mutateAsync({
           title: input.title,
 
           category: input.contentType,
@@ -390,10 +398,21 @@ function ComposerForm({
             input.descriptionDocument,
 
           tags: input.tags,
-        });
-      }
+            });
 
       if (!active.current) return;
+
+      rememberPublishedItem(
+        queryClient,
+        author,
+        published,
+      );
+
+      // Ensure the newly created content is visible
+      // under the selected category.
+      useUIStore
+        .getState()
+        .setFeedContentType(input.contentType);
 
       const store = useDraftStore.getState();
 
@@ -404,7 +423,7 @@ function ComposerForm({
       toast({
         title: "Content published",
         description:
-          "It may take a moment to appear in the community feed.",
+          "Your content has been published successfully.",
       });
 
       router.replace("/home");
@@ -744,9 +763,9 @@ function ComposerForm({
 }
 
 export default function CreateContent({
-  viewerId,
+  viewer,
 }: {
-  viewerId: string;
+  viewer: FeedAuthor;
 }) {
   const { user, isReady } = useAuth();
 
@@ -763,7 +782,7 @@ export default function CreateContent({
     );
   }
 
-  if (user?.id !== viewerId) {
+  if (user?.id !== viewer.id) {
     return (
       <div className="mx-auto max-w-lg space-y-4 p-8 text-center">
         <p>Your session has changed.</p>
@@ -779,8 +798,8 @@ export default function CreateContent({
 
   return (
     <ComposerForm
-      key={viewerId}
-      userId={viewerId}
+      key={viewer.id}
+      author={viewer}
     />
   );
 }

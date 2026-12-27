@@ -14,6 +14,13 @@ export default async function CreatePage() {
   const viewer = await getCommunityViewer();
 
   return (
-    <CreateContent viewerId={viewer.id} />
+    <CreateContent
+      viewer={{
+        id: viewer.id,
+        username: viewer.username,
+        displayName: viewer.displayName,
+        avatarUrl: viewer.avatarUrl,
+      }}
+    />
   );
 }

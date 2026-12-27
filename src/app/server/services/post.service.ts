@@ -81,6 +81,7 @@ function postSelection(viewerId: string) {
     authorId: posts.authorId,
     title: posts.title,
     content: posts.content,
+    views: posts.views,
     createdAt: sql<string>`
       to_char(
         ${posts.createdAt} AT TIME ZONE 'UTC',
@@ -496,7 +497,7 @@ export async function setPostLikeStatus(
           actorId: userId,
           kind: "post_like",
           message: "Someone liked your post.",
-          link: null,
+          link: `/posts/${postId}`,
         });
       }
     } else {

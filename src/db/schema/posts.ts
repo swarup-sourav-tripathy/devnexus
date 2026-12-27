@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   check,
   index,
+  integer,
   jsonb,
   pgTable,
   primaryKey,
@@ -35,6 +36,10 @@ export const posts = pgTable(
 
     category: postCategory("category")
       .default("discussion")
+      .notNull(),
+
+    views: integer("views")
+      .default(0)
       .notNull(),
 
     ...timestamps(),
@@ -85,6 +90,10 @@ export const posts = pgTable(
             IS NOT DISTINCT FROM 'doc'
         )
       `,
+    ),
+    check(
+      "posts_views_ck",
+      sql`${t.views} >= 0`,
     ),
   ]
 ).enableRLS();

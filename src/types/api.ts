@@ -100,7 +100,11 @@ export interface QuestionFilters extends Pagination {
   sort?: "newest" | "popular" | "unanswered";
 }
 
-export interface QuestionViewResult { views: number }
+export interface ContentViewResult {
+  views: number;
+}
+
+export type QuestionViewResult = ContentViewResult;
 
 export interface Post {
   id: Id;
@@ -110,6 +114,7 @@ export interface Post {
   title: string;
   content: string;
   contentDocument?: RichTextDocument | null;
+  views: number;
   tags: string[];
   imageIds: Id[];
   imageUrls: string[];

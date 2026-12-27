@@ -36,7 +36,6 @@ import {
 import type {
   Page,
   Question,
-  QuestionViewResult,
   VoteResult,
 } from "@/types/api";
 import {
@@ -395,19 +394,6 @@ export async function deleteQuestion(
     await syncJob(tx, id, q.authorId);
   });
 }
-export async function incrementQuestionViews(
-  id: string,
-): Promise<QuestionViewResult> {
-  const [q] = await db
-    .update(questions)
-    .set({
-      views: sql`CASE WHEN ${questions.views} < 2147483647 THEN ${questions.views} + 1 ELSE ${questions.views} END`,
-    })
-    .where(eq(questions.id, id))
-    .returning({ views: questions.views });
-  if (!q) throw new ApiError(404, "Question not found", "QUESTION_NOT_FOUND");
-  return q;
-}
 export async function setQuestionVote(
   id: string,
   userId: string,
@@ -447,7 +433,7 @@ export async function setQuestionVote(
           actorId: userId,
           kind: "question_upvote",
           message: "Someone upvoted your question.",
-          link: null,
+          link: `/questions/${id}`,
         });
       await syncJob(tx, id, q.authorId);
     }

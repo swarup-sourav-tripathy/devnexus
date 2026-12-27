@@ -42,9 +42,12 @@ import {
 } from "@/components/ui/dialog";
 
 import { useToast } from "@/components/ui/use-toast";
+import { useAuth } from "@/providers/auth-provider";
+import { ApiError } from "@/lib/api-client";
 
 import TagComponent from "@/components/Utils/TagComponent";
 import ShareBtn from "@/components/Utils/ShareBtn";
+import RichTextViewer from "@/components/Text-Editor/RichTextViewer";
 
 import { getInitials } from "@/helper/getInitials";
 import { cn } from "@/lib/utils";
@@ -63,10 +66,15 @@ const categoryStyles = {
 
 export default function FeedCard({
   item,
+  variant = "feed",
 }: {
   item: FeedItem;
+  variant?: "feed" | "detail";
 }) {
+  const isDetail = variant === "detail";
+
   const { toast } = useToast();
+  const { user } = useAuth();
 
   const vote = useVote();
   const like = useLikePost();
@@ -77,6 +85,8 @@ export default function FeedCard({
   const [shareUrl, setShareUrl] = useState("");
 
   const data = item.data;
+  const isOwnContent =
+    Boolean(user && user.id === data.authorId);
 
   const target = {
     targetType: item.targetType,
@@ -93,6 +103,11 @@ export default function FeedCard({
       ? item.data.description
       : item.data.content;
 
+  const document =
+    item.targetType === "question"
+      ? item.data.descriptionDocument
+      : item.data.contentDocument;
+
   const pending =
     vote.isPending ||
     like.isPending ||
@@ -106,17 +121,34 @@ export default function FeedCard({
 
     try {
       await action();
-    } catch {
+    } catch (error) {
+      const message =
+        error instanceof ApiError &&
+        error.status >= 400 &&
+        error.status < 500
+          ? error.message
+          : "Please try again later.";
+
       toast({
         variant: "destructive",
         title: "Unable to complete action",
-        description: "Please try again.",
+        description: message,
       });
     }
   }
 
   function handleVote(value: -1 | 1) {
     if (item.targetType !== "question") return;
+
+    if (isOwnContent) {
+      toast({
+        title: "Voting unavailable",
+        description:
+          "You cannot vote on your own question.",
+      });
+
+      return;
+    }
 
     const nextVote =
       item.data.viewerVote === value ? 0 : value;
@@ -131,6 +163,16 @@ export default function FeedCard({
 
   function handleLike() {
     if (item.targetType !== "post") return;
+
+    if (isOwnContent) {
+      toast({
+        title: "Liking unavailable",
+        description:
+          "You cannot like your own post.",
+      });
+
+      return;
+    }
 
     const nextLiked = !item.data.liked;
 
@@ -162,7 +204,12 @@ export default function FeedCard({
 
   return (
     <Card className="overflow-hidden shadow-sm">
-      <CardContent className="space-y-4 p-4 sm:p-5">
+      <CardContent
+        className={cn(
+          "space-y-4 p-4 sm:p-5",
+          isDetail && "space-y-6 sm:p-8",
+        )}
+      >
         {item.repost && (
           <div className="flex items-center gap-2
             text-xs text-muted-foreground">
@@ -241,50 +288,73 @@ export default function FeedCard({
         </div>
 
         <div className="space-y-3">
-          <Link
-            href={href}
-            className="block break-words text-lg
-              font-semibold leading-snug tracking-tight
-              hover:text-primary"
-          >
-            {data.title}
-          </Link>
+          {isDetail ? (
+            <h1
+              className="break-words text-2xl font-bold
+                leading-tight tracking-tight sm:text-3xl"
+            >
+              {data.title}
+            </h1>
+          ) : (
+            <Link
+              href={href}
+              className="block break-words text-lg
+                font-semibold leading-snug tracking-tight
+                hover:text-primary"
+            >
+              {data.title}
+            </Link>
+          )}
 
-          <p className="line-clamp-4 whitespace-pre-wrap
-            break-words text-sm leading-relaxed
-            text-muted-foreground">
-            {body}
-          </p>
+          {isDetail ? (
+            <RichTextViewer
+              document={document}
+              text={body}
+            />
+          ) : (
+            <p className="line-clamp-4 whitespace-pre-wrap
+              break-words text-sm leading-relaxed
+              text-muted-foreground">
+              {body}
+            </p>
+          )}
 
           <TagComponent tags={data.tags} />
         </div>
 
-        {item.targetType === "question" && (
-          <div className="flex flex-wrap items-center
-            gap-x-4 gap-y-2 text-xs text-muted-foreground">
+        <div
+          className="flex flex-wrap items-center
+            gap-x-4 gap-y-2 text-xs text-muted-foreground"
+        >
             <span className="flex items-center gap-1.5">
               <Eye className="h-4 w-4" />
-              {item.data.views} views
+              {data.views.toLocaleString()} views
             </span>
 
-            <Link
-              href={`${href}#answers`}
-              className="flex items-center gap-1.5
-                hover:text-primary"
-            >
-              <MessageSquare className="h-4 w-4" />
-              {item.data.answerCount} answers
-            </Link>
+            {item.targetType === "question" && (
+              <>
+                <Link
+                  href={`${href}#answers`}
+                  className="flex items-center gap-1.5
+                    hover:text-primary"
+                >
+                  <MessageSquare className="h-4 w-4" />
 
-            {item.data.acceptedAnswerId && (
-              <span className="flex items-center gap-1.5
-                text-emerald-600 dark:text-emerald-400">
-                <CheckCircle2 className="h-4 w-4" />
-                Solved
-              </span>
+                  {item.data.answerCount} answers
+                </Link>
+
+                {item.data.acceptedAnswerId && (
+                  <span
+                    className="flex items-center gap-1.5
+                      text-emerald-600 dark:text-emerald-400"
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    Solved
+                  </span>
+                )}
+              </>
             )}
-          </div>
-        )}
+        </div>
 
         <div className="flex flex-wrap items-center
           justify-between gap-2 border-t pt-3">

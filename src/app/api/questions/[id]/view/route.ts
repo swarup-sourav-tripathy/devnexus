@@ -1,13 +1,25 @@
 import { requireUser } from "@/app/server/auth/require-user";
-import { incrementQuestionViews } from "@/app/server/services/question.service";
-import { apiResponse, handleApiError } from "@/app/server/utils/api-error";
+
+import {
+  recordContentView,
+} from "@/app/server/services/content-view.service";
+
+import {
+  apiResponse,
+  handleApiError,
+} from "@/app/server/utils/api-error";
+
 import { validate } from "@/app/server/utils/validation";
+
 import { idParamsSchema } from "@/validation/common.validation";
+
 import { limitUserRequest } from "@/app/server/utils/rate-limit";
 
 export async function POST(
   _request: Request,
-  context: { params: Promise<{ id: string }> },
+  context: {
+    params: Promise<{ id: string }>;
+  },
 ) {
   try {
     const user = await requireUser();
@@ -19,8 +31,19 @@ export async function POST(
 
     if (blocked) return blocked;
 
-    const { id } = validate(idParamsSchema, await context.params);
-    const result = await incrementQuestionViews(id)
+    const { id } = validate(
+      idParamsSchema,
+      await context.params,
+    );
+
+    const result = await recordContentView(
+      {
+        targetType: "question",
+        targetId: id,
+      },
+      user.id,
+    );
+
     return apiResponse(result);
   } catch (error) {
     return handleApiError(error);

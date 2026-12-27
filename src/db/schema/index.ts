@@ -8,6 +8,7 @@ export * from "./answers";
 export * from "./comments";
 export * from "./engagement";
 export * from "./reposts";
+export * from "./content-views";
 export * from "./notifications";
 export * from "./drive";
 export * from "./media";

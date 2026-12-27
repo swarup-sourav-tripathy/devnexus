@@ -46,8 +46,11 @@ export default function CommunityFeed() {
 
   const items = [
     ...new Map(
-      (feed.data?.pages ?? [])
-        .flatMap((page) => page.items)
+      [
+        ...feed.publishedItems,
+        ...(feed.data?.pages ?? [])
+          .flatMap((page) => page.items),
+      ]
         .map((item) => [item.id, item]),
     ).values(),
   ];
@@ -131,7 +134,7 @@ export default function CommunityFeed() {
         </TabsList>
       </Tabs>
 
-      {feed.isPending ? (
+      {feed.isPending && !items.length ? (
         <div className="space-y-4">
           {[1, 2, 3].map((index) => (
             <Card key={index}>
@@ -158,7 +161,7 @@ export default function CommunityFeed() {
             </Card>
           ))}
         </div>
-      ) : feed.isError && !feed.data ? (
+      ) : feed.isError && !feed.data && !items.length ? (
         <Card>
           <CardContent className="space-y-4 p-8 text-center">
             <h2 className="font-semibold">
