@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
-
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import {
   Loader2,
@@ -30,9 +29,26 @@ import {
 
 import FeedCard from "./FeedCard";
 
-export default function CommunityFeed() {
-  const [feedScope, setFeedScope] =
-    useState<FeedScope>("personalized");
+interface CommunityFeedProps {
+  feedScope?: FeedScope;
+}
+
+export default function CommunityFeed({
+  feedScope = "personalized",
+}: CommunityFeedProps) {
+  const router = useRouter();
+
+  function setFeedScope(scope: FeedScope) {
+    if (scope === feedScope) {
+      return;
+    }
+
+    router.push(
+      scope === "discover"
+        ? "/discover"
+        : "/home",
+    );
+  }
 
   const contentType = useUIStore(
     (state) => state.feedContentType,

@@ -61,6 +61,14 @@ import {
 } from "@/hooks/mutations/usePostMutations";
 
 import {
+  useUpdateQuestion,
+} from "@/hooks/mutations/useQuestionMutations";
+
+import {
+  useUpdatePost,
+} from "@/hooks/mutations/usePostMutations";
+
+import {
   composerSchema,
   type ComposerInput,
 } from "@/validation/composer.validation";
@@ -85,7 +93,11 @@ import { rememberPublishedItem } from "@/lib/published-feed";
 
 import { useUIStore } from "@/store/ui.store";
 
-import type { FeedAuthor } from "@/types/api";
+import type {
+  FeedAuthor,
+  Question,
+  Post,
+} from "@/types/api";
 
 import type {
   ContentType,
@@ -119,6 +131,35 @@ function emptyValues(): ComposerInput {
     description: "",
     descriptionDocument: createEmptyDocument(),
     tags: [],
+  };
+}
+
+function getEditValues(
+  content: Question | Post,
+): ComposerInput {
+  const isQuestion =
+    content.contentType === "doubt";
+
+  const description = isQuestion
+    ? content.description
+    : content.content;
+
+  const document = isQuestion
+    ? content.descriptionDocument
+    : content.contentDocument;
+
+  return {
+    contentType: content.contentType,
+
+    title: content.title,
+
+    description,
+
+    descriptionDocument:
+      document ??
+      plainTextToDocument(description),
+
+    tags: [...content.tags],
   };
 }
 
@@ -165,17 +206,30 @@ function restoreDraft(
 
 function ComposerForm({
   author,
+  editing,
 }: {
   author: FeedAuthor;
+  editing?: Question | Post;
 }) {
   const userId = author.id;
   const router = useRouter();
   const queryClient = useQueryClient();
 
+  const isEditing = Boolean(editing);
+
+  const destination = editing
+    ? editing.contentType === "doubt"
+      ? `/questions/${editing.id}`
+      : `/posts/${editing.id}`
+    : "/home";
+
   const { toast } = useToast();
 
   const [initialValues] = useState(
-    () => restoreDraft(userId),
+    () =>
+      editing
+        ? getEditValues(editing)
+        : restoreDraft(userId),
   );
 
   const [editorKey, setEditorKey] = useState(0);
@@ -199,6 +253,10 @@ function ComposerForm({
   const createQuestion = useCreateQuestion();
 
   const createPost = useCreatePost();
+
+  const updateQuestion = useUpdateQuestion();
+
+  const updatePost = useUpdatePost();
 
   const form = useForm<ComposerInput>({
     resolver: zodResolver(composerSchema),
@@ -226,7 +284,9 @@ function ComposerForm({
   const pending =
     isSubmitting ||
     createQuestion.isPending ||
-    createPost.isPending;
+    createPost.isPending ||
+    updateQuestion.isPending ||
+    updatePost.isPending;
 
   const contentLimit =
     contentType === "doubt"
@@ -241,6 +301,8 @@ function ComposerForm({
   function changeContentType(
     value: ContentType,
   ) {
+    if (isEditing) return;
+
     form.setValue("contentType", value, {
       shouldDirty: true,
     });
@@ -272,12 +334,14 @@ function ComposerForm({
       "descriptionDocument",
     ]);
 
-    useDraftStore
-      .getState()
-      .setQuestionDraftContent(
-        userId,
-        value,
-      );
+    if (!isEditing) {
+      useDraftStore
+        .getState()
+        .setQuestionDraftContent(
+          userId,
+          value,
+        );
+    }
   }
 
   function addTag() {
@@ -319,9 +383,11 @@ function ComposerForm({
 
     form.clearErrors("tags");
 
-    useDraftStore
-      .getState()
-      .setTags(userId, next);
+    if (!isEditing) {
+      useDraftStore
+        .getState()
+        .setTags(userId, next);
+    }
 
     setTagText("");
   }
@@ -335,14 +401,21 @@ function ComposerForm({
       shouldDirty: true,
     });
 
-    useDraftStore
-      .getState()
-      .setTags(userId, next);
+    if (!isEditing) {
+      useDraftStore
+        .getState()
+        .setTags(userId, next);
+    }
 
     setTagError("");
   }
 
   function discardDraft() {
+    if (isEditing) {
+      router.replace(destination);
+      return;
+    }
+
     const store = useDraftStore.getState();
 
     store.resetQuestionDraft(userId);
@@ -366,7 +439,7 @@ function ComposerForm({
 
     if (tagText.trim()) {
       setTagError(
-        "Add or clear the unfinished tag before publishing.",
+        "Add or clear the unfinished tag before continuing.",
       );
 
       return;
@@ -375,6 +448,52 @@ function ComposerForm({
     submitLock.current = true;
 
     try {
+      if (editing) {
+        if (editing.contentType === "doubt") {
+          await updateQuestion.mutateAsync({
+            id: editing.id,
+
+            input: {
+              title: input.title,
+
+              description: input.description,
+
+              descriptionDocument:
+                input.descriptionDocument,
+
+              tags: input.tags,
+            },
+          });
+        } else {
+          await updatePost.mutateAsync({
+            id: editing.id,
+
+            input: {
+              title: input.title,
+
+              content: input.description,
+
+              contentDocument:
+                input.descriptionDocument,
+
+              tags: input.tags,
+            },
+          });
+        }
+
+        if (!active.current) return;
+
+        toast({
+          title: "Changes saved",
+          description:
+            "Your content has been updated successfully.",
+        });
+
+        router.replace(destination);
+
+        return;
+      }
+
       const published =
         input.contentType === "doubt"
           ? await createQuestion.mutateAsync({
@@ -433,11 +552,15 @@ function ComposerForm({
       toast({
         variant: "destructive",
 
-        title: "Unable to publish",
+        title: isEditing
+          ? "Unable to save changes"
+          : "Unable to publish",
 
         description:
           error instanceof Error
             ? error.message
+          : isEditing
+            ? "Your changes have been retained in the editor."
             : "Your draft has been retained. Please try again.",
       });
     } finally {
@@ -465,20 +588,26 @@ function ComposerForm({
         variant="ghost"
         className="mb-5 -ml-2 gap-2"
       >
-        <Link href="/home">
+        <Link href={destination}>
           <ArrowLeft className="h-4 w-4" />
-          Back to community
+          {isEditing
+            ? "Back to content"
+            : "Back to community"}
         </Link>
       </Button>
 
       <h1 className="text-3xl font-semibold tracking-tight">
-        Create content
+        {isEditing
+          ? `Edit ${editing?.contentType}`
+          : "Create content"}
       </h1>
 
-      <p className="mt-2 text-sm text-muted-foreground">
-        Ask questions, exchange knowledge and
-        contribute to the developer community.
-      </p>
+      {!isEditing && (
+        <p className="mt-2 text-sm text-muted-foreground">
+          Ask questions, exchange knowledge and
+          contribute to the developer community.
+        </p>
+      )}
 
       <form
         onSubmit={form.handleSubmit(onSubmit)}
@@ -486,7 +615,7 @@ function ComposerForm({
       >
         {/* Content type */}
 
-        <fieldset disabled={pending}>
+        <fieldset disabled={pending || isEditing}>
           <legend className="mb-3 text-sm font-medium">
             Content type
           </legend>
@@ -555,12 +684,14 @@ function ComposerForm({
               aria-invalid={Boolean(errors.title)}
               {...form.register("title", {
                 onChange: (event) => {
-                  useDraftStore
-                    .getState()
-                    .setQuestionTitle(
-                      userId,
-                      event.target.value,
-                    );
+                  if (!isEditing) {
+                    useDraftStore
+                      .getState()
+                      .setQuestionTitle(
+                        userId,
+                        event.target.value,
+                      );
+                  }
                 },
               })}
             />
@@ -700,7 +831,9 @@ function ComposerForm({
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <Save className="h-4 w-4" />
 
-            Drafts are saved in this browser
+            {isEditing
+              ? "Changes are saved when you submit."
+              : "Drafts are saved in this browser"}
           </div>
 
           <div className="flex items-center gap-3">
@@ -711,19 +844,22 @@ function ComposerForm({
                   variant="outline"
                   disabled={pending}
                 >
-                  Discard draft
+                  {isEditing ? "Cancel" : "Discard draft"}
                 </Button>
               </AlertDialogTrigger>
 
               <AlertDialogContent>
                 <AlertDialogHeader>
                   <AlertDialogTitle>
-                    Discard your draft?
+                    {isEditing
+                      ? "Discard your changes?"
+                      : "Discard your draft?"}
                   </AlertDialogTitle>
 
                   <AlertDialogDescription>
-                    Your current unpublished content
-                    will be cleared from this browser.
+                    {isEditing
+                      ? "Your unsaved changes will be discarded. The published content will remain unchanged."
+                      : "Your current unpublished content will be cleared from this browser."}
                   </AlertDialogDescription>
                 </AlertDialogHeader>
 
@@ -749,8 +885,12 @@ function ComposerForm({
               {pending ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Publishing
+                  {isEditing
+                    ? "Saving..."
+                    : "Publishing"}
                 </>
+              ) : isEditing ? (
+                "Save changes"
               ) : (
                 "Publish"
               )}
@@ -764,28 +904,39 @@ function ComposerForm({
 
 export default function CreateContent({
   viewer,
+  editing,
 }: {
   viewer: FeedAuthor;
+  editing?: Question | Post;
 }) {
   const { user, isReady } = useAuth();
 
   const hydrated = useDraftHydrated();
 
-  if (!isReady || !hydrated) {
+  if (
+    !isReady ||
+    (!editing && !hydrated)
+  ) {
     return (
       <div className="flex min-h-[300px] items-center justify-center">
         <Loader2
-          aria-label="Loading your draft"
+          aria-label="Loading editor"
           className="h-6 w-6 animate-spin text-muted-foreground"
         />
       </div>
     );
   }
 
-  if (user?.id !== viewer.id) {
+  if (
+    user?.id !== viewer.id ||
+    (editing && editing.authorId !== user.id)
+  ) {
     return (
       <div className="mx-auto max-w-lg space-y-4 p-8 text-center">
-        <p>Your session has changed.</p>
+        <p>
+          Your session has changed or you do not
+          have permission to edit this content.
+        </p>
 
         <Button asChild>
           <Link href="/home">
@@ -798,8 +949,13 @@ export default function CreateContent({
 
   return (
     <ComposerForm
-      key={viewer.id}
+      key={
+        editing
+          ? `edit-${viewer.id}-${editing.id}`
+          : `create-${viewer.id}`
+      }
       author={viewer}
+      editing={editing}
     />
   );
 }

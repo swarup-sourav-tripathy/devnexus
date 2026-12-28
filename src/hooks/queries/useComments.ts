@@ -2,7 +2,12 @@
 
 import {
   useApiQuery,
+  useAccountScope,
 } from "@/hooks/query-helpers";
+
+import {
+  useInfiniteQuery,
+} from "@tanstack/react-query";
 
 import {
   getComments,
@@ -59,3 +64,52 @@ export const useReplies = (
         Boolean(parentCommentId),
     },
   );
+
+export function useInfiniteComments(
+  target: CommentTarget,
+  parentCommentId: string | null = null,
+  limit = 10,
+) {
+  const {
+    user,
+    isReady,
+    scope,
+  } = useAccountScope();
+
+  return useInfiniteQuery({
+    queryKey: [
+      ...scope,
+      "comments",
+      "infinite",
+      target.targetType,
+      target.targetId,
+      parentCommentId,
+      limit,
+    ],
+
+    initialPageParam:
+      undefined as string | undefined,
+
+    queryFn: ({ pageParam, signal }) =>
+      getComments(
+        {
+          targetType: target.targetType,
+          targetId: target.targetId,
+        },
+        {
+          cursor: pageParam,
+          limit,
+          parentCommentId,
+        },
+        signal,
+      ),
+
+    getNextPageParam: (lastPage) =>
+      lastPage.nextCursor ?? undefined,
+
+    enabled:
+      isReady &&
+      Boolean(user) &&
+      Boolean(target.targetId),
+  });
+}

@@ -3,6 +3,7 @@ import {
 } from "@/app/server/auth/require-user";
 
 import {
+  findAnswerById,
   updateAnswer,
   deleteAnswer,
 } from "@/app/server/services/answer.service";
@@ -31,6 +32,38 @@ type RouteContext = {
     id: string;
   }>;
 };
+
+export async function GET(
+  _request: Request,
+  context: {
+    params: Promise<{ id: string }>;
+  },
+) {
+  try {
+    const user = await requireUser();
+
+    const blocked = await limitUserRequest(
+      user.id,
+      "read",
+    );
+
+    if (blocked) return blocked;
+
+    const { id } = validate(
+      idParamsSchema,
+      await context.params,
+    );
+
+    const answer = await findAnswerById(
+      id,
+      user.id,
+    );
+
+    return apiResponse(answer);
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
 
 export async function PATCH(
   request: Request,

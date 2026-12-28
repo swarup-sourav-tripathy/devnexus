@@ -41,6 +41,7 @@ export async function GET(request: Request) {
 
     const comments = await listComments(
       filters,
+      user.id,
     );
 
     return apiResponse(comments);

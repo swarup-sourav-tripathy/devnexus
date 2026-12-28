@@ -139,6 +139,20 @@ export async function findProfileById(
   return profile;
 }
 
+export async function findProfilesByIds(
+  ids: string[],
+  viewerId: string,
+): Promise<Profile[]> {
+  if (!ids.length) {
+    return [];
+  }
+
+  return db
+    .select(profileSelection(viewerId))
+    .from(profiles)
+    .where(inArray(profiles.id, ids));
+}
+
 // Shared profile pagination
 
 async function queryProfiles(
@@ -462,7 +476,7 @@ export async function setFollowStatus(
 
           message: "You have a new follower.",
 
-          link: null,
+          link: `/users/${userId}`,
         });
       }
     } else {

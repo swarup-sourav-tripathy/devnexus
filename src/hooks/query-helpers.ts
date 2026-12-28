@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/providers/auth-provider";
 import { ApiError } from "@/lib/api-client";
 
@@ -40,6 +41,12 @@ export function useApiMutation<T, V = void>(
   mutationFn: (variables: V) => Promise<T>,
   invalidateGroups: readonly string[] = [],
   authRequired = true,
+  afterSuccess?: (
+    data: T,
+    variables: V,
+    client: QueryClient,
+    userId: string | undefined,
+  ) => void | Promise<void>,
 ) {
   const { user, isReady, scope } = useAccountScope();
   const client = useQueryClient();
@@ -49,7 +56,14 @@ export function useApiMutation<T, V = void>(
         throw new ApiError(401, "Please sign in");
       return mutationFn(variables);
     },
-    onSuccess: async () => {
+    onSuccess: async (data, variables) => {
+      await afterSuccess?.(
+        data,
+        variables,
+        client,
+        user?.id,
+      );
+
       await Promise.all(
         invalidateGroups.map((group) =>
           client.invalidateQueries({ queryKey: [...scope, group] }),

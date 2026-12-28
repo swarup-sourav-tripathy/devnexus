@@ -505,3 +505,28 @@ export async function signInWithGithub() {
     };
   }
 }
+
+export async function requestAccountPasswordReset() {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser();
+
+  if (
+    error ||
+    !user?.email_confirmed_at ||
+    !user.email
+  ) {
+    return failure(
+      "Your session is invalid or expired. Please sign in again.",
+    );
+  }
+
+  const formData = new FormData();
+
+  formData.set("email", user.email);
+
+  return resetPassword(formData);
+}

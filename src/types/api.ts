@@ -35,6 +35,30 @@ export interface Profile {
   viewerFollowing: boolean;
 }
 
+export type DeveloperRecommendationMode =
+  | "for-you"
+  | "top-contributors";
+
+export type DeveloperDiscoveryMode =
+  | DeveloperRecommendationMode
+  | "all";
+
+export interface DeveloperRecommendation {
+  profile: Profile;
+
+  score: number;
+
+  contributionPoints: number;
+
+  sharedInterestCount: number;
+
+  interactionPoints: number;
+
+  mutualConnectionCount: number;
+
+  streamSuggested: boolean;
+}
+
 export interface UpdateProfileInput {
   displayName?: string;
   bio?: string;
@@ -150,6 +174,7 @@ export interface Answer {
   id: Id;
   questionId: Id;
   authorId: Id;
+  author: FeedAuthor;
   content: string;
   contentDocument: RichTextDocument | null;
 
@@ -178,10 +203,23 @@ export interface UpdateAnswerInput {
   imageIds?: Id[];
 }
 
+export type CommentPinSlot =
+  | "author"
+  | "community";
+
+export interface CommentPinInput {
+  pinned: boolean;
+}
+
+export interface CommentVoteInput {
+  vote: 0 | 1;
+}
+
 export interface Comment {
   id: Id;
 
   authorId: Id;
+  author: FeedAuthor;
 
   targetId: Id;
 
@@ -192,6 +230,12 @@ export interface Comment {
   content: string;
 
   replyCount: number;
+
+  votes: number;
+  viewerVote: 0 | 1;
+
+  pinSlot: CommentPinSlot | null;
+  pinnedAt: string | null;
 
   createdAt: string;
 
@@ -224,7 +268,9 @@ export interface VoteResult {
 export interface Bookmark extends ContentTarget {
   id: Id;
   authorId: Id;
+  author: FeedAuthor;
   title: string;
+  excerpt: string;
   contentType: ContentType;
   createdAt: string;
 }

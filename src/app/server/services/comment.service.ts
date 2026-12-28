@@ -7,6 +7,7 @@ import {
   asc,
   desc,
   eq,
+  ne,
   isNull,
   sql,
   type SQL,
@@ -20,6 +21,7 @@ import {
   answers,
   posts,
   comments,
+  commentVotes,
   notifications,
   outboxJobs,
 } from "@/db/schema";
@@ -42,6 +44,7 @@ import {
 
 import type {
   Comment,
+  CommentPinSlot,
   Page,
 } from "@/types/api";
 
@@ -82,13 +85,77 @@ const commentTargetSelection = {
   `,
 };
 
-function commentSelection() {
+const commentScore = sql<number>`
+  (
+    SELECT COUNT(*)::int
+    FROM ${commentVotes}
+    WHERE ${commentVotes.commentId}
+      = ${comments.id}
+  )
+`;
+
+const commentPinRank = sql<0 | 1 | 2>`
+  CASE
+    WHEN ${comments.pinSlot} = 'author'
+      THEN 2
+
+    WHEN ${comments.pinSlot} = 'community'
+      THEN 1
+
+    ELSE 0
+  END
+`;
+
+function getPinRank(
+  slot: CommentPinSlot | null,
+): 0 | 1 | 2 {
+  if (slot === "author") return 2;
+
+  if (slot === "community") return 1;
+
+  return 0;
+}
+
+function commentSelection(viewerId: string) {
   return {
     id: comments.id,
     authorId: comments.authorId,
+
+    author: {
+      id: profiles.id,
+      username: profiles.username,
+      displayName: profiles.displayName,
+      avatarUrl: profiles.avatarUrl,
+    },
+
     ...commentTargetSelection,
     parentCommentId: comments.parentCommentId,
     content: comments.content,
+
+    votes: commentScore,
+
+    viewerVote: sql<0 | 1>`
+      CASE WHEN EXISTS (
+        SELECT 1
+        FROM ${commentVotes}
+        WHERE ${commentVotes.commentId}
+          = ${comments.id}
+        AND ${commentVotes.userId}
+          = ${viewerId}
+      )
+      THEN 1 ELSE 0 END
+    `,
+
+    pinSlot: comments.pinSlot,
+
+    pinnedAt: sql<string | null>`
+      to_char(
+        ${comments.pinnedAt}
+          AT TIME ZONE 'UTC',
+        'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
+      )
+    `,
+
     replyCount: sql<number>`
       (
         SELECT COUNT(*)::int
@@ -133,10 +200,17 @@ function targetColumns(target: Target) {
 async function readComment(
   connection: QueryReader,
   commentId: string,
+  viewerId: string,
 ): Promise<Comment> {
   const [comment] = await connection
-    .select(commentSelection())
+    .select(
+      commentSelection(viewerId),
+    )
     .from(comments)
+    .innerJoin(
+      profiles,
+      eq(comments.authorId, profiles.id),
+    )
     .where(eq(comments.id, commentId))
     .limit(1);
   if (!comment) {
@@ -252,12 +326,18 @@ function decodeCommentCursor(value: string): CommentCursorInput {
   return validate(commentCursorSchema, parsed);
 }
 
-function encodeCommentCursor(comment: Comment): string {
+function encodeCommentCursor(
+  comment: Comment,
+): string {
   const cursor: CommentCursorInput = {
     id: comment.id,
     targetType: comment.targetType,
     targetId: comment.targetId,
     parentCommentId: comment.parentCommentId,
+    pinRank: getPinRank(
+      comment.pinSlot,
+    ),
+    votes: comment.votes,
     createdAt: comment.createdAt,
   };
   return Buffer.from(JSON.stringify(cursor)).toString("base64url");
@@ -265,6 +345,7 @@ function encodeCommentCursor(comment: Comment): string {
 
 export async function listComments(
   filters: CommentFiltersInput,
+  viewerId: string,
 ): Promise<Page<Comment>> {
   const limit = filters.limit ?? DEFAULT_PAGE_SIZE;
   const parentCommentId = filters.parentCommentId ?? null;
@@ -289,14 +370,37 @@ export async function listComments(
     }
     conditions.push(parentCommentId
       ? sql`(${comments.createdAt}, ${comments.id}) > (${cursor.createdAt}::timestamptz, ${cursor.id}::uuid)`
-      : sql`(${comments.createdAt}, ${comments.id}) < (${cursor.createdAt}::timestamptz, ${cursor.id}::uuid)`);
+      : sql`
+          (
+            ${commentPinRank},
+            ${commentScore},
+            ${comments.createdAt},
+            ${comments.id}
+          ) < (
+            ${cursor.pinRank}::int,
+            ${cursor.votes}::int,
+            ${cursor.createdAt}::timestamptz,
+            ${cursor.id}::uuid
+          )
+        `);
   }
   const ordering = parentCommentId
     ? [asc(comments.createdAt), asc(comments.id)]
-    : [desc(comments.createdAt), desc(comments.id)];
+    : [
+        desc(commentPinRank),
+        desc(commentScore),
+        desc(comments.createdAt),
+        desc(comments.id),
+      ];
   const rows = await db
-    .select(commentSelection())
+    .select(
+      commentSelection(viewerId),
+    )
     .from(comments)
+    .innerJoin(
+      profiles,
+      eq(comments.authorId, profiles.id),
+    )
     .where(and(...conditions))
     .orderBy(...ordering)
     .limit(limit + 1);
@@ -326,7 +430,12 @@ async function lockExistingComment(tx: Transaction, commentId: string) {
   }
   const context = await resolveTarget(tx, reference, true);
   const [comment] = await tx
-    .select({ id: comments.id, authorId: comments.authorId })
+    .select({
+      id: comments.id,
+      authorId: comments.authorId,
+      parentCommentId: comments.parentCommentId,
+      pinSlot: comments.pinSlot,
+    })
     .from(comments)
     .where(and(eq(comments.id, commentId), targetCondition(reference)))
     .limit(1)
@@ -334,7 +443,11 @@ async function lockExistingComment(tx: Transaction, commentId: string) {
   if (!comment) {
     throw new ApiError(404, "Comment not found", "COMMENT_NOT_FOUND");
   }
-  return { comment, context };
+  return {
+    comment,
+    context,
+    reference,
+  };
 }
 
 function ensureCommentOwner(authorId: string, userId: string) {
@@ -352,6 +465,22 @@ async function queueContentSync(tx: Transaction, context: TargetContext) {
     dedupeKey: `${context.syncKind}:${context.syncId}:${randomUUID()}`,
     payload,
   });
+}
+
+function commentThreadLink(
+  target: Target,
+  context: TargetContext,
+): string {
+  switch (target.targetType) {
+    case "question":
+      return `/questions/${target.targetId}?comments=question`;
+
+    case "post":
+      return `/posts/${target.targetId}?comments=post`;
+
+    case "answer":
+      return `/questions/${context.syncId}?comments=answer&answer=${target.targetId}#answer-${target.targetId}`;
+  }
 }
 
 export async function createComment(
@@ -385,11 +514,18 @@ export async function createComment(
         message: parentCommentId
           ? "Someone replied to your comment."
           : "Someone commented on your content.",
-        link: null,
+        link: commentThreadLink(
+          input,
+          context,
+        ),
       });
     }
     await queueContentSync(tx, context);
-    return readComment(tx, comment.id);
+    return readComment(
+      tx,
+      comment.id,
+      userId,
+    );
   });
 }
 
@@ -406,7 +542,196 @@ export async function updateComment(
       updatedAt: new Date(),
     }).where(eq(comments.id, commentId));
     await queueContentSync(tx, context);
-    return readComment(tx, commentId);
+    return readComment(
+      tx,
+      commentId,
+      userId,
+    );
+  });
+}
+
+export async function setCommentPinned(
+  commentId: string,
+  userId: string,
+  pinned: boolean,
+): Promise<Comment> {
+  return db.transaction(async (tx) => {
+    const {
+      comment,
+      context,
+      reference,
+    } = await lockExistingComment(
+      tx,
+      commentId,
+    );
+
+    if (context.ownerId !== userId) {
+      throw new ApiError(
+        403,
+        "Only the content author can pin comments",
+        "COMMENT_PIN_FORBIDDEN",
+      );
+    }
+
+    if (comment.parentCommentId !== null) {
+      throw new ApiError(
+        400,
+        "Replies cannot be pinned",
+        "COMMENT_REPLY_PIN_NOT_ALLOWED",
+      );
+    }
+
+    const slot: CommentPinSlot =
+      comment.authorId === context.ownerId
+        ? "author"
+        : "community";
+
+    if (pinned) {
+      // Already pinned to the correct slot.
+      if (comment.pinSlot === slot) {
+        return readComment(
+          tx,
+          commentId,
+          userId,
+        );
+      }
+
+      // Replace only the corresponding pin.
+      await tx
+        .update(comments)
+        .set({
+          pinSlot: null,
+          pinnedAt: null,
+        })
+        .where(
+          and(
+            targetCondition(reference),
+            eq(comments.pinSlot, slot),
+            ne(comments.id, commentId),
+          ),
+        );
+
+      await tx
+        .update(comments)
+        .set({
+          pinSlot: slot,
+          pinnedAt: sql`now()`,
+        })
+        .where(
+          eq(comments.id, commentId),
+        );
+    } else if (comment.pinSlot !== null) {
+      await tx
+        .update(comments)
+        .set({
+          pinSlot: null,
+          pinnedAt: null,
+        })
+        .where(
+          eq(comments.id, commentId),
+        );
+    }
+
+    return readComment(
+      tx,
+      commentId,
+      userId,
+    );
+  });
+}
+
+export async function setCommentVote(
+  commentId: string,
+  userId: string,
+  vote: 0 | 1,
+): Promise<Comment> {
+  return db.transaction(async (tx) => {
+    await ensureCommentActor(
+      tx,
+      userId,
+    );
+
+    const {
+      comment,
+      context,
+      reference,
+    } = await lockExistingComment(
+      tx,
+      commentId,
+    );
+
+    if (
+      vote === 1 &&
+      comment.authorId === userId
+    ) {
+      throw new ApiError(
+        400,
+        "You cannot upvote your own comment",
+        "SELF_VOTE_NOT_ALLOWED",
+      );
+    }
+
+    if (vote === 1) {
+      const [inserted] = await tx
+        .insert(commentVotes)
+        .values({
+          commentId,
+          userId,
+        })
+        .onConflictDoNothing({
+          target: [
+            commentVotes.commentId,
+            commentVotes.userId,
+          ],
+        })
+        .returning({
+          commentId:
+            commentVotes.commentId,
+        });
+
+      if (
+        inserted &&
+        comment.authorId !== userId
+      ) {
+        await tx
+          .insert(notifications)
+          .values({
+            userId: comment.authorId,
+            actorId: userId,
+
+            kind: "comment_upvote",
+
+            message:
+              "Someone upvoted your comment.",
+
+            link: commentThreadLink(
+              reference,
+              context,
+            ),
+          });
+      }
+    } else {
+      await tx
+        .delete(commentVotes)
+        .where(
+          and(
+            eq(
+              commentVotes.commentId,
+              commentId,
+            ),
+            eq(
+              commentVotes.userId,
+              userId,
+            ),
+          ),
+        );
+    }
+
+    return readComment(
+      tx,
+      commentId,
+      userId,
+    );
   });
 }
 

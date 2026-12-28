@@ -1,5 +1,7 @@
 "use client";
 
+import { Suspense } from "react";
+
 import Link from "next/link";
 
 import {
@@ -19,6 +21,8 @@ import { ApiError } from "@/lib/api-client";
 import type { FeedItem } from "@/types/api";
 
 import FeedCard from "@/components/Feed/FeedCard";
+import AnswersSection from "@/components/Answers/AnswersSection";
+import ContentCommentsLayout from "@/components/Comments/ContentCommentsLayout";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -200,10 +204,21 @@ function DetailView({
         };
 
   return (
-    <FeedCard
-      item={item}
-      variant="detail"
-    />
+    <Suspense fallback={<DetailSkeleton />}>
+      <ContentCommentsLayout content={data}>
+        <FeedCard
+          item={item}
+          variant="detail"
+        />
+
+        {data.contentType === "doubt" && (
+          <AnswersSection
+            key={data.id}
+            question={data}
+          />
+        )}
+      </ContentCommentsLayout>
+    </Suspense>
   );
 }
 
@@ -236,7 +251,7 @@ export default function ContentDetail({
 }) {
   return (
     <section
-      className="mx-auto max-w-4xl
+      className="mx-auto w-full max-w-[88rem]
         space-y-5 px-4 py-6 sm:px-6"
     >
       <Button

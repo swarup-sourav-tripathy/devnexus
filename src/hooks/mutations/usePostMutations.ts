@@ -1,8 +1,6 @@
 "use client";
 
-import {
-  useApiMutation,
-} from "@/hooks/query-helpers";
+import { useApiMutation } from "@/hooks/query-helpers";
 
 import {
   createPost,
@@ -10,6 +8,11 @@ import {
   deletePost,
   likePost,
 } from "@/services/post.service";
+
+import {
+  updatePublishedContent,
+  removeDeletedContent,
+} from "@/lib/published-feed";
 
 export const useCreatePost = () =>
   useApiMutation(
@@ -33,6 +36,16 @@ export const useUpdatePost = () =>
       "bookmarks",
       "search",
     ],
+    true,
+    async (post, _, client, userId) => {
+      if (userId) {
+        await updatePublishedContent(
+          client,
+          userId,
+          post,
+        );
+      }
+    },
   );
 
 export const useDeletePost = () =>
@@ -46,6 +59,19 @@ export const useDeletePost = () =>
       "profiles",
       "search",
     ],
+    true,
+    async (_, id, client, userId) => {
+      if (userId) {
+        await removeDeletedContent(
+          client,
+          userId,
+          {
+            targetType: "post",
+            targetId: id,
+          },
+        );
+      }
+    },
   );
 
 export const useLikePost = () =>

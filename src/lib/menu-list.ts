@@ -1,10 +1,14 @@
 import {
+  Home,
+  Compass,
+  UserRound,
   Tag,
   Users,
   Settings,
   Bookmark,
   SquarePen,
   LayoutGrid,
+  FileText,
   LucideIcon
 } from "lucide-react";
 
@@ -100,4 +104,95 @@ export function getMenuList(pathname: string): Group[] {
       ]
     }
   ];
+}
+
+export function getCommunityMenuList(
+  pathname: string,
+  userId?: string,
+): Group[] {
+  const groups: Group[] = [
+    {
+      groupLabel: "Community",
+
+      menus: [
+        {
+          href: "/home",
+          label: "Home",
+          active: pathname === "/home",
+          icon: Home,
+        },
+
+        {
+          href: "/discover",
+          label: "Discover",
+          active: pathname === "/discover",
+          icon: Compass,
+        },
+
+        {
+          href: "/users",
+
+          label: "Developers",
+
+          active:
+            pathname === "/users" ||
+            (pathname.startsWith("/users/") &&
+              !(
+                userId &&
+                (pathname === `/users/${userId}` ||
+                  pathname.startsWith(`/users/${userId}/`))
+              )),
+
+          icon: Users,
+        },
+
+        {
+          href: "/create",
+          label: "Create",
+          active: pathname === "/create",
+          icon: SquarePen,
+        },
+      ],
+    },
+  ];
+
+  if (userId) {
+    groups.push({
+      groupLabel: "Personal",
+
+      menus: [
+        {
+          href: `/users/${userId}`,
+          label: "My profile",
+
+          active:
+            pathname === `/users/${userId}` ||
+            pathname.startsWith(`/users/${userId}/`) ||
+            pathname === "/profile/edit",
+
+          icon: UserRound,
+        },
+        {
+          href: "/bookmarks",
+          label: "Bookmarks",
+          active: pathname === "/bookmarks",
+          icon: Bookmark,
+        },
+        {
+          href: "/my-content",
+          label: "My content",
+          active: pathname === "/my-content",
+          icon: FileText,
+        },
+        {
+          href: "/settings",
+          label: "Settings",
+          active: pathname === "/settings",
+          icon: Settings,
+        },
+      ],
+    });
+  }
+
+  return groups;
 }

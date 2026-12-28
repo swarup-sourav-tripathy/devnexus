@@ -80,6 +80,12 @@ function answerSelection(viewerId: string) {
     id: answers.id,
     questionId: answers.questionId,
     authorId: answers.authorId,
+    author: {
+      id: profiles.id,
+      username: profiles.username,
+      displayName: profiles.displayName,
+      avatarUrl: profiles.avatarUrl,
+    },
     content: answers.content,
     contentDocument: answers.contentDocument,
     accepted: answerAccepted,
@@ -149,6 +155,10 @@ async function readAnswer(
   const [answer] = await connection
     .select(answerSelection(viewerId))
     .from(answers)
+    .innerJoin(
+      profiles,
+      eq(answers.authorId, profiles.id),
+    )
     .where(eq(answers.id, answerId))
     .limit(1);
 
@@ -224,6 +234,10 @@ export async function listAnswers(
   const rows = await db
     .select(answerSelection(viewerId))
     .from(answers)
+    .innerJoin(
+      profiles,
+      eq(answers.authorId, profiles.id),
+    )
     .where(and(...conditions))
     .orderBy(
       desc(answerAccepted),
@@ -234,6 +248,17 @@ export async function listAnswers(
     .limit(limit + 1);
 
   return paginate(rows, limit, encodeAnswerCursor);
+}
+
+export async function findAnswerById(
+  answerId: string,
+  viewerId: string,
+): Promise<Answer> {
+  return readAnswer(
+    db,
+    answerId,
+    viewerId,
+  );
 }
 
 async function ensureAnswerActor(tx: Transaction, userId: string) {
@@ -338,7 +363,7 @@ export async function createAnswer(
         kind: "question_answered",
         message: "Someone answered your question.",
         link:
-          `/questions/${questionId}#answer-${answer.id}`,
+          `/questions/${questionId}?answer=${answer.id}#answer-${answer.id}`,
       });
     }
     await queueQuestionSync(tx, question.id, question.authorId);
@@ -420,7 +445,8 @@ export async function setAnswerAccepted(
           actorId: userId,
           kind: "answer_accepted",
           message: "Your answer was accepted by the question author.",
-          link: null,
+          link:
+            `/questions/${question.id}?answer=${answer.id}#answer-${answer.id}`,
         });
       }
     } else {
@@ -460,7 +486,8 @@ export async function setAnswerVote(
           actorId: userId,
           kind: "answer_upvote",
           message: "Someone upvoted your answer.",
-          link: null,
+          link:
+            `/questions/${question.id}?answer=${answer.id}#answer-${answer.id}`,
         });
       }
       await queueQuestionSync(tx, question.id, question.authorId);

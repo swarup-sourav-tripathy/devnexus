@@ -1,19 +1,69 @@
 "use client";
 
 import { useApiMutation } from "@/hooks/query-helpers";
-import { updateQuestion, deleteQuestion, incrementQuestionView } from "@/services/question.service";
+
+import {
+  updateQuestion,
+  deleteQuestion,
+  incrementQuestionView,
+} from "@/services/question.service";
+
+import {
+  updatePublishedContent,
+  removeDeletedContent,
+} from "@/lib/published-feed";
 
 export const useUpdateQuestion = () =>
-  useApiMutation(updateQuestion, ["questions", "tags", "feed", "search", "bookmarks"]);
+  useApiMutation(
+    updateQuestion,
+    [
+      "questions",
+      "tags",
+      "feed",
+      "search",
+      "bookmarks",
+    ],
+    true,
+    async (question, _, client, userId) => {
+      if (userId) {
+        await updatePublishedContent(
+          client,
+          userId,
+          question,
+        );
+      }
+    },
+  );
+
 export const useDeleteQuestion = () =>
-  useApiMutation(deleteQuestion, [
-    "questions",
-    "answers",
-    "comments",
-    "feed",
-    "search",
-    "bookmarks",
-    "profiles",
-  ]);
+  useApiMutation(
+    deleteQuestion,
+    [
+      "questions",
+      "answers",
+      "comments",
+      "feed",
+      "search",
+      "bookmarks",
+      "profiles",
+    ],
+    true,
+    async (_, id, client, userId) => {
+      if (userId) {
+        await removeDeletedContent(
+          client,
+          userId,
+          {
+            targetType: "question",
+            targetId: id,
+          },
+        );
+      }
+    },
+  );
+
 export const useIncrementQuestionView = () =>
-  useApiMutation(incrementQuestionView, ["questions"]);
+  useApiMutation(
+    incrementQuestionView,
+    ["questions"],
+  );

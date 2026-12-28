@@ -136,6 +136,22 @@ export type TagListQueryInput = z.infer<
   typeof tagListQuerySchema
 >;
 
+export const developerRecommendationQuerySchema = z
+  .object({
+    mode: z.enum([
+      "for-you",
+      "top-contributors",
+    ]),
+
+    limit: paginationSchema.shape.limit,
+  })
+  .strict();
+
+export type DeveloperRecommendationQueryInput =
+  z.infer<
+    typeof developerRecommendationQuerySchema
+  >;
+
 // Compatibility with existing imports.
 
 export type updateUserProfileSchemaType =

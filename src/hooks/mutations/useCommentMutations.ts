@@ -8,6 +8,8 @@ import {
   createComment,
   updateComment,
   deleteComment,
+  pinComment,
+  voteComment,
 } from "@/services/comment.service";
 
 export const useCreateComment = () =>
@@ -43,4 +45,16 @@ export const useDeleteComment = () =>
       "feed",
       "bookmarks",
     ],
+  );
+
+export const usePinComment = () =>
+  useApiMutation(
+    pinComment,
+    ["comments"],
+  );
+
+export const useVoteComment = () =>
+  useApiMutation(
+    voteComment,
+    ["comments"],
   );

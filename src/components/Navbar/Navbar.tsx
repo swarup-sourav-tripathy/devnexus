@@ -5,6 +5,8 @@ import Link from "next/link";
 
 import {
   Home,
+  UserRound,
+  Settings,
   LogOut,
   Loader2,
 } from "lucide-react";
@@ -16,6 +18,10 @@ import { Brand } from "@/components/branding/brand";
 import { ModeToggle } from "@/components/mode-toggle";
 import GlobalSearch from "./GlobalSearch";
 import NotificationBell from "./NotificationBell";
+import {
+  DesktopSidebarToggle,
+  MobileCommunitySidebar,
+} from "@/components/Sidebar/CommunitySidebar";
 
 import { Button } from "@/components/ui/button";
 
@@ -83,7 +89,13 @@ export default function Navbar({
           items-center justify-between gap-3 px-4 py-3
           sm:h-16 sm:flex-nowrap sm:px-6 sm:py-0"
       >
-        <Brand href="/home" />
+        <div className="flex min-w-0 items-center gap-2">
+          <DesktopSidebarToggle />
+
+          <MobileCommunitySidebar />
+
+          <Brand href="/home" />
+        </div>
 
         <div
           className="order-last w-full sm:order-none
@@ -160,6 +172,25 @@ export default function Navbar({
                 >
                   <Home className="mr-2 h-4 w-4" />
                   Home
+                </Link>
+              </DropdownMenuItem>
+
+              <DropdownMenuItem asChild>
+                <Link
+                  href={`/users/${viewer.id}`}
+                  className="cursor-pointer"
+                >
+                  <UserRound className="mr-2 h-4 w-4" />
+
+                  My profile
+                </Link>
+              </DropdownMenuItem>
+
+              <DropdownMenuItem asChild>
+                <Link href="/settings">
+                  <Settings className="mr-2 h-4 w-4" />
+
+                  Settings
                 </Link>
               </DropdownMenuItem>
 

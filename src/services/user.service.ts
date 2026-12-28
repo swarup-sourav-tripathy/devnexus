@@ -7,6 +7,8 @@ import type {
   FollowResult,
   Page,
   Pagination,
+  DeveloperRecommendation,
+  DeveloperRecommendationMode,
 } from "@/types/api";
 
 export const getProfile = (id: string, signal?: AbortSignal) =>
@@ -53,4 +55,19 @@ export const followUser = ({
   api<FollowResult>(
     `/api/profiles/${idPath(id)}/follow`,
     json("PUT", { following }),
+  );
+
+export const getDeveloperRecommendations = (
+  mode: DeveloperRecommendationMode,
+  signal?: AbortSignal,
+) =>
+  api<DeveloperRecommendation[]>(
+    apiPath(
+      "/api/profiles/recommendations",
+      {
+        mode,
+        limit: 20,
+      },
+    ),
+    { signal },
   );

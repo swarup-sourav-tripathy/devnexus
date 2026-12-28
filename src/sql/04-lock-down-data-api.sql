@@ -5,6 +5,7 @@ REVOKE ALL PRIVILEGES ON TABLE
   public."answers",
   public."bookmarks",
   public."comments",
+  public."comment_votes",
   public."content_views",
   public."community_embeddings",
   public."conversations",

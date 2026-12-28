@@ -13,6 +13,7 @@ import { profiles } from "./profiles";
 import { questions } from "./questions";
 import { answers } from "./answers";
 import { posts } from "./posts";
+import { comments } from "./comments";
 
 export const questionVotes = pgTable(
   "question_votes",
@@ -72,6 +73,40 @@ export const postLikes = pgTable(
   (t) => [
     primaryKey({ columns: [t.postId, t.userId] }),
     index("post_likes_user_idx").on(t.userId),
+  ],
+).enableRLS();
+
+export const commentVotes = pgTable(
+  "comment_votes",
+  {
+    commentId: uuid("comment_id")
+      .notNull()
+      .references(() => comments.id, {
+        onDelete: "cascade",
+      }),
+
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => profiles.id, {
+        onDelete: "cascade",
+      }),
+
+    createdAt: timestamp("created_at", {
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [
+    primaryKey({
+      columns: [
+        t.commentId,
+        t.userId,
+      ],
+    }),
+
+    index("comment_votes_user_idx")
+      .on(t.userId),
   ],
 ).enableRLS();
 

@@ -51,6 +51,7 @@ import RichTextViewer from "@/components/Text-Editor/RichTextViewer";
 
 import { getInitials } from "@/helper/getInitials";
 import { cn } from "@/lib/utils";
+import ContentActions from "./ContentActions";
 
 const contentLabels = {
   doubt: "Doubt",
@@ -276,15 +277,25 @@ export default function FeedCard({
             </div>
           </Link>
 
-          <span
-            className={cn(
-              "shrink-0 rounded-md px-2.5 py-1",
-              "text-xs font-medium",
-              categoryStyles[item.contentType],
+          <div className="flex shrink-0 items-center gap-1">
+            <span
+              className={cn(
+                "shrink-0 rounded-md px-2.5 py-1",
+                "text-xs font-medium",
+                categoryStyles[item.contentType],
+              )}
+            >
+              {contentLabels[item.contentType]}
+            </span>
+
+            {isOwnContent && (
+              <ContentActions
+                item={item}
+                isDetail={isDetail}
+                disabled={pending}
+              />
             )}
-          >
-            {contentLabels[item.contentType]}
-          </span>
+          </div>
         </div>
 
         <div className="space-y-3">
@@ -436,7 +447,8 @@ export default function FeedCard({
               asChild
             >
               <Link
-                href={`${href}#comments`}
+                href={`${href}?comments=${item.targetType}`}
+                scroll={!isDetail}
                 aria-label={`View ${data.commentCount} comments`}
               >
                 <MessageCircle className="h-5 w-5" />

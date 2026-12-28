@@ -6,7 +6,9 @@ import {
   index,
   pgTable,
   text,
+  timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -46,6 +48,14 @@ export const comments = pgTable(
 
     content: text("content").notNull(),
 
+    pinSlot: text("pin_slot", {
+      enum: ["author", "community"],
+    }),
+
+    pinnedAt: timestamp("pinned_at", {
+      withTimezone: true,
+    }),
+
     ...timestamps(),
   },
 
@@ -70,6 +80,22 @@ export const comments = pgTable(
     check(
       "comments_content_ck",
       sql`char_length(${t.content}) BETWEEN 1 AND 2000`
+    ),
+
+    check(
+      "comments_pin_state_ck",
+      sql`
+        (
+          ${t.pinSlot} IS NULL
+          AND ${t.pinnedAt} IS NULL
+        )
+        OR (
+          ${t.pinSlot} IS NOT NULL
+          AND ${t.pinSlot} IN ('author', 'community')
+          AND ${t.pinnedAt} IS NOT NULL
+          AND ${t.parentCommentId} IS NULL
+        )
+      `,
     ),
 
     // Composite keys ensure replies belong to
@@ -154,5 +180,26 @@ export const comments = pgTable(
       t.createdAt,
       t.id
     ),
+
+    uniqueIndex("comments_question_pin_slot_uq")
+      .on(t.questionId, t.pinSlot)
+      .where(sql`
+        ${t.questionId} IS NOT NULL
+        AND ${t.pinSlot} IS NOT NULL
+      `),
+
+    uniqueIndex("comments_answer_pin_slot_uq")
+      .on(t.answerId, t.pinSlot)
+      .where(sql`
+        ${t.answerId} IS NOT NULL
+        AND ${t.pinSlot} IS NOT NULL
+      `),
+
+    uniqueIndex("comments_post_pin_slot_uq")
+      .on(t.postId, t.pinSlot)
+      .where(sql`
+        ${t.postId} IS NOT NULL
+        AND ${t.pinSlot} IS NOT NULL
+      `),
   ]
 ).enableRLS();

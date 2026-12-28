@@ -8,6 +8,7 @@ import {
 import type {
   Answer,
   AnswerInput,
+  UpdateAnswerInput,
   Page,
   Pagination,
   VoteResult,
@@ -15,45 +16,46 @@ import type {
 
 export const getAnswers = (
   questionId: string,
-  params: Pagination = {},
+  filters: Pagination = {},
   signal?: AbortSignal,
 ) =>
   api<Page<Answer>>(
     apiPath(
       `/api/questions/${idPath(questionId)}/answers`,
-      params,
+      filters,
     ),
+    { signal },
+  );
+
+export const getAnswerById = (
+  id: string,
+  signal?: AbortSignal,
+) =>
+  api<Answer>(
+    `/api/answers/${idPath(id)}`,
     { signal },
   );
 
 export const createAnswer = ({
   questionId,
-  content,
-  imageIds,
-}: {
+  ...input
+}: AnswerInput & {
   questionId: string;
-} & AnswerInput) =>
+}) =>
   api<Answer>(
     `/api/questions/${idPath(questionId)}/answers`,
-    json("POST", {
-      content,
-      imageIds,
-    }),
+    json("POST", input),
   );
 
 export const updateAnswer = ({
   id,
-  content,
-  imageIds,
-}: {
+  ...input
+}: UpdateAnswerInput & {
   id: string;
-} & Partial<AnswerInput>) =>
+}) =>
   api<Answer>(
     `/api/answers/${idPath(id)}`,
-    json("PATCH", {
-      content,
-      imageIds,
-    }),
+    json("PATCH", input),
   );
 
 export const deleteAnswer = (
@@ -73,9 +75,7 @@ export const acceptAnswer = ({
 }) =>
   api<Answer>(
     `/api/answers/${idPath(id)}/accept`,
-    json("PUT", {
-      accepted,
-    }),
+    json("PUT", { accepted }),
   );
 
 export const voteAnswer = ({
@@ -87,7 +87,5 @@ export const voteAnswer = ({
 }) =>
   api<VoteResult>(
     `/api/answers/${idPath(id)}/vote`,
-    json("PUT", {
-      vote,
-    }),
+    json("PUT", { vote }),
   );

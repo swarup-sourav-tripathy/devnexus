@@ -77,6 +77,22 @@ function bookmarkSelection() {
         ${posts.authorId}
       )
     `,
+    author: {
+      id: profiles.id,
+      username: profiles.username,
+      displayName: profiles.displayName,
+      avatarUrl: profiles.avatarUrl,
+    },
+    excerpt: sql<string>`
+      LEFT(
+        COALESCE(
+          ${questions.description},
+          ${posts.content},
+          ''
+        ),
+        240
+      )
+    `,
     createdAt: sql<string>`
       to_char(
         ${bookmarks.createdAt} AT TIME ZONE 'UTC',
@@ -155,6 +171,18 @@ export async function listBookmarks(
     .from(bookmarks)
     .leftJoin(questions, eq(bookmarks.questionId, questions.id))
     .leftJoin(posts, eq(bookmarks.postId, posts.id))
+    .innerJoin(
+      profiles,
+      eq(
+        profiles.id,
+        sql<string>`
+          COALESCE(
+            ${questions.authorId},
+            ${posts.authorId}
+          )
+        `,
+      ),
+    )
     .where(and(...conditions))
     .orderBy(desc(bookmarks.createdAt), desc(bookmarks.id))
     .limit(limit + 1);
