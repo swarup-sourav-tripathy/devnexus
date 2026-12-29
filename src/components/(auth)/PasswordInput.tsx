@@ -42,9 +42,14 @@ export const PasswordInput = forwardRef<
         aria-label={
           visible ? "Hide password" : "Show password"
         }
-        className="absolute inset-y-0 right-0 flex
-          w-10 items-center justify-center
-          text-muted-foreground hover:text-foreground
+        aria-pressed={visible}
+        className="absolute inset-y-1 right-1
+          flex w-9 items-center justify-center
+          rounded-lg text-muted-foreground
+          transition-colors
+          hover:bg-muted hover:text-foreground
+          focus-visible:outline-none
+          focus-visible:ring-2 focus-visible:ring-ring
           disabled:opacity-50"
       >
         {visible ? (

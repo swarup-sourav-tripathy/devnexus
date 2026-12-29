@@ -3,7 +3,6 @@
 import Link from "next/link";
 
 import {
-  Loader2,
   RefreshCw,
   Users,
 } from "lucide-react";
@@ -24,18 +23,22 @@ import type {
   DeveloperRecommendationMode,
 } from "@/types/api";
 
-import DeveloperCard from "./DeveloperCard";
+import DeveloperCard, {
+  DeveloperCardSkeleton,
+} from "./DeveloperCard";
 
 function getReason(
   item: DeveloperRecommendation,
   mode: DeveloperRecommendationMode,
 ): string | undefined {
   if (mode === "top-contributors") {
-    return `${item.contributionPoints} contribution points in the last 30 days`;
+    return `${item.contributionPoints.toLocaleString()} contribution points in the last 30 days`;
   }
 
   if (item.sharedInterestCount > 0) {
-    return `Shares ${item.sharedInterestCount} of your technology interests`;
+    return item.sharedInterestCount === 1
+      ? "1 shared technology interest"
+      : `${item.sharedInterestCount} shared technology interests`;
   }
 
   if (item.interactionPoints > 0) {
@@ -43,11 +46,13 @@ function getReason(
   }
 
   if (item.mutualConnectionCount > 0) {
-    return `Followed by ${item.mutualConnectionCount} developers you follow`;
+    return item.mutualConnectionCount === 1
+      ? "Followed by someone in your network"
+      : `Followed by ${item.mutualConnectionCount} developers in your network`;
   }
 
   if (item.streamSuggested) {
-    return "Suggested developer";
+    return "Recommended for your network";
   }
 
   if (item.contributionPoints > 0) {
@@ -59,11 +64,97 @@ function getReason(
 
 export default function DeveloperRecommendations({
   mode,
+  compact = false,
 }: {
   mode: DeveloperRecommendationMode;
+  compact?: boolean;
 }) {
   const query =
     useDeveloperRecommendations(mode);
+
+  if (compact) {
+    return (
+      <section
+        className="
+          overflow-hidden rounded-xl
+          border bg-card
+        "
+      >
+        <div className="px-4 pb-2 pt-4">
+          <h2 className="text-sm font-semibold">
+            {mode === "for-you"
+              ? "Suggested developers"
+              : "Top contributors"}
+          </h2>
+        </div>
+
+        {query.isPending ? (
+          <div className="space-y-4 px-4 py-4">
+            {[1, 2, 3].map((index) => (
+              <div
+                key={index}
+                className="
+                  flex items-center gap-3
+                  motion-safe:animate-pulse
+                "
+              >
+                <div className="h-9 w-9 shrink-0 rounded-full bg-muted" />
+
+                <div className="flex-1 space-y-2">
+                  <div className="h-3 w-3/4 rounded bg-muted" />
+                  <div className="h-3 w-1/2 rounded bg-muted" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : query.isError && !query.data ? (
+          <div className="space-y-2 px-4 py-4">
+            <p className="text-xs text-muted-foreground">
+              Unable to load recommendations.
+            </p>
+
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={query.isFetching}
+              onClick={() => void query.refetch()}
+            >
+              Try again
+            </Button>
+          </div>
+        ) : query.data?.length ? (
+          <div className="divide-y">
+            {query.data.slice(0, 3).map((item) => (
+              <DeveloperCard
+                key={item.profile.id}
+                profile={item.profile}
+                recommendationReason={getReason(
+                  item,
+                  mode,
+                )}
+                compact
+              />
+            ))}
+          </div>
+        ) : (
+          <p className="px-4 py-5 text-sm text-muted-foreground">
+            No new recommendations.
+          </p>
+        )}
+
+        <Link
+          href="/users"
+          className="
+            block border-t px-4 py-3
+            text-xs font-medium text-primary
+            transition-colors hover:bg-primary/5
+          "
+        >
+          Explore developers →
+        </Link>
+      </section>
+    );
+  }
 
   return (
     <section className="space-y-4">
@@ -93,8 +184,14 @@ export default function DeveloperRecommendations({
       </div>
 
       {query.isPending ? (
-        <div className="flex justify-center p-10">
-          <Loader2 className="h-6 w-6 animate-spin" />
+        <div
+          aria-busy="true"
+          aria-label="Loading recommendations"
+          className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3"
+        >
+          {Array.from({ length: 6 }, (_, index) => (
+            <DeveloperCardSkeleton key={index} />
+          ))}
         </div>
       ) : query.isError && !query.data ? (
         <Card>
@@ -128,7 +225,7 @@ export default function DeveloperRecommendations({
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
           {query.data.map((item) => (
             <DeveloperCard
               key={item.profile.id}

@@ -69,7 +69,9 @@ function SubmitButton({
   return (
     <Button
       type="submit"
-      className="h-11 w-full"
+      className="h-12 w-full rounded-xl font-semibold
+        shadow-sm transition-all
+        motion-safe:active:scale-[0.98]"
       disabled={pending}
     >
       {pending ? (
@@ -164,7 +166,7 @@ function SignInForm() {
                   autoComplete="email"
                   placeholder="you@example.com"
                   disabled={pending}
-                  className="h-11"
+                  className="h-12 rounded-xl bg-background"
                 />
               </FormControl>
 
@@ -194,7 +196,7 @@ function SignInForm() {
                   {...field}
                   autoComplete="current-password"
                   placeholder="Enter your password"
-                  className="h-11"
+                  className="h-12 rounded-xl bg-background"
                   disabled={pending}
                 />
               </FormControl>
@@ -237,6 +239,7 @@ function SignUpForm() {
 
   const form = useForm<SignUpInput>({
     resolver: zodResolver(signUpSchema),
+    mode: "onTouched",
     defaultValues: {
       displayName: "",
       username: "",
@@ -302,7 +305,7 @@ function SignUpForm() {
                   {...field}
                   placeholder="Your full name"
                   autoComplete="name"
-                  className="h-11"
+                  className="h-12 rounded-xl bg-background"
                   disabled={pending}
                 />
               </FormControl>
@@ -324,7 +327,7 @@ function SignUpForm() {
                   {...field}
                   placeholder="your_username"
                   autoComplete="username"
-                  className="h-11"
+                  className="h-12 rounded-xl bg-background"
                   disabled={pending}
                 />
               </FormControl>
@@ -347,7 +350,7 @@ function SignUpForm() {
                   type="email"
                   autoComplete="email"
                   placeholder="you@example.com"
-                  className="h-11"
+                  className="h-12 rounded-xl bg-background"
                   disabled={pending}
                 />
               </FormControl>
@@ -369,7 +372,7 @@ function SignUpForm() {
                   {...field}
                   autoComplete="new-password"
                   placeholder="Create a password"
-                  className="h-11"
+                  className="h-12 rounded-xl bg-background"
                   disabled={pending}
                 />
               </FormControl>
@@ -406,36 +409,48 @@ export default function Auth({
   const isSignup = authType === "sign-up";
 
   return (
-    <Card className="w-full max-w-md shadow-sm">
-      <CardHeader className="space-y-2">
-        <CardTitle className="text-2xl font-bold tracking-tight">
+    <Card
+      className="w-full border-0
+        bg-transparent shadow-none"
+    >
+      <CardHeader className="space-y-2 px-0">
+        <CardTitle
+          className="text-3xl font-bold
+            tracking-tight sm:text-4xl"
+        >
           {isSignup ? "Create your account" : "Welcome back"}
         </CardTitle>
 
-        <CardDescription>
+        <CardDescription className="text-sm leading-relaxed">
           {isSignup
             ? "Join the DevNexus developer community."
             : "Sign in to your DevNexus workspace."}
         </CardDescription>
       </CardHeader>
 
-      <CardContent>
+      <CardContent className="px-0">
         {oauthError && (
-          <p
+          <div
             role="alert"
-            className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+            className="mb-5 rounded-xl
+              border border-destructive/30
+              bg-destructive/5 p-3
+              text-sm text-destructive"
           >
             {oauthError}
-          </p>
+          </div>
         )}
 
         {isSignup ? <SignUpForm /> : <SignInForm />}
       </CardContent>
 
-      <CardFooter className="flex flex-col gap-4 pt-2">
+      <CardFooter
+        className="flex flex-col
+          gap-6 px-0 pt-2"
+      >
         <GithubOAuthButton />
 
-        <p className="text-sm text-muted-foreground">
+        <p className="text-center text-sm text-muted-foreground">
           {isSignup
             ? "Already have an account?"
             : "Don't have an account?"}{" "}

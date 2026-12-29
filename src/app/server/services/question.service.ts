@@ -18,6 +18,7 @@ import {
   tags,
 } from "@/db/schema";
 import { ApiError } from "@/app/server/utils/api-error";
+import { buildHashtagPreview } from "@/lib/hashtags";
 import { DEFAULT_PAGE_SIZE, paginate } from "@/app/server/utils/pagination";
 import { validate } from "@/app/server/utils/validation";
 import {
@@ -41,6 +42,8 @@ import type {
 import {
   enqueueRepostCleanupForTarget,
 } from "@/app/server/jobs/repost-sync";
+import { syncContentTags } from
+  "@/app/server/utils/content-tags";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const score = sql<number>`
@@ -69,12 +72,26 @@ function selection(viewerId: string) {
        'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
       )`,
     tags: sql<string[]>`
-    ARRAY(
-    SELECT ${tags.name} FROM ${questionTags} 
-    INNER JOIN ${tags} ON ${questionTags.tagId} = ${tags.id} 
-    WHERE ${questionTags.questionId} = ${questions.id} 
-    ORDER BY ${tags.name}
-    )`,
+      ARRAY(
+        SELECT t.name
+        FROM ${questionTags} AS qt
+        INNER JOIN ${tags} AS t
+          ON qt.tag_id = t.id
+        WHERE qt.question_id = "questions"."id"
+        ORDER BY t.name
+      )
+    `,
+    manualTags: sql<string[]>`
+      ARRAY(
+        SELECT t.name
+        FROM ${questionTags} AS qt
+        INNER JOIN ${tags} AS t
+          ON qt.tag_id = t.id
+        WHERE qt.question_id = "questions"."id"
+          AND qt.manual = true
+        ORDER BY t.name
+      )
+    `,
     imageIds: sql<string[]>`
     ARRAY(
       SELECT ${questionImages.mediaId} FROM ${questionImages} 
@@ -97,45 +114,68 @@ function selection(viewerId: string) {
      AND ${questionVotes.userId} = ${viewerId}
     ), 0)::int`,
     answerCount: sql<number>`
-    (
-      SELECT COUNT(*)::int 
-      FROM ${answers} 
-      WHERE ${answers.questionId} = ${questions.id}
-      )`,
+      (
+        SELECT COUNT(*)::int
+        FROM ${answers} AS a
+        WHERE a.question_id = "questions"."id"
+      )
+    `,
     commentCount: sql<number>`
-    (
-      SELECT COUNT(*)::int 
-      FROM ${comments} 
-      WHERE ${comments.questionId} = ${questions.id}
-      )`,
+      (
+        SELECT COUNT(*)::int
+        FROM ${comments} AS c
+        WHERE c.question_id = "questions"."id"
+      )
+    `,
     acceptedAnswerId: sql<string | null>`
-    (
-      SELECT ${answers.id} FROM ${answers} 
-      WHERE ${answers.questionId} = ${questions.id} 
-      AND ${answers.acceptedAt} 
-      IS NOT NULL LIMIT 1
-      )`,
+      (
+        SELECT a.id
+        FROM ${answers} AS a
+        WHERE a.question_id = "questions"."id"
+          AND a.accepted_at IS NOT NULL
+        LIMIT 1
+      )
+    `,
     bookmarked: sql<boolean>`
-    EXISTS (
-      SELECT 1 FROM ${bookmarks} 
-      WHERE ${bookmarks.questionId} = ${questions.id} 
-      AND ${bookmarks.userId} = ${viewerId}
-      )`,
+      EXISTS (
+        SELECT 1
+        FROM ${bookmarks} AS b
+        WHERE b.question_id = "questions"."id"
+          AND b.user_id = ${viewerId}
+      )
+    `,
     repostCount: sql<number>`
       (
         SELECT COUNT(*)::int
-        FROM ${reposts}
-        WHERE ${reposts.questionId} = ${questions.id}
+        FROM ${reposts} AS r
+        WHERE r.question_id = "questions"."id"
       )
     `,
     reposted: sql<boolean>`
       EXISTS (
         SELECT 1
-        FROM ${reposts}
-        WHERE ${reposts.questionId} = ${questions.id}
-        AND ${reposts.userId} = ${viewerId}
+        FROM ${reposts} AS r
+        WHERE r.question_id = "questions"."id"
+          AND r.user_id = ${viewerId}
       )
     `,
+  };
+}
+
+function withQuestionPreview(
+  question: Question,
+): Question {
+  const {
+    descriptionDocument,
+    ...data
+  } = question;
+
+  return {
+    ...data,
+    hashtagPreview: buildHashtagPreview(
+      descriptionDocument,
+      data.description,
+    ),
   };
 }
 
@@ -218,7 +258,11 @@ export async function listQuestions(
     );
   }
   const rows = await db
-    .select(selection(viewerId))
+    .select({
+      ...selection(viewerId),
+      descriptionDocument:
+        questions.descriptionDocument,
+    })
     .from(questions)
     .where(and(...conditions))
     .orderBy(
@@ -227,7 +271,10 @@ export async function listQuestions(
         : [desc(questions.createdAt), desc(questions.id)]),
     )
     .limit(limit + 1);
-  return paginate(rows, limit, (q) =>
+  const questionsWithPreview =
+    rows.map(withQuestionPreview);
+
+  return paginate(questionsWithPreview, limit, (q) =>
     Buffer.from(
       JSON.stringify({
         id: q.id,
@@ -260,29 +307,6 @@ async function lockQuestion(tx: Tx, id: string) {
     .for("no key update");
   if (!q) throw new ApiError(404, "Question not found", "QUESTION_NOT_FOUND");
   return q;
-}
-async function replaceTags(tx: Tx, questionId: string, names: string[]) {
-  const sorted = [...names].sort();
-  if (sorted.length)
-    await tx
-      .insert(tags)
-      .values(sorted.map((name) => ({ name })))
-      .onConflictDoNothing({ target: tags.name });
-  await tx.delete(questionTags).where(eq(questionTags.questionId, questionId));
-  if (!sorted.length) return;
-  const resolved = await tx
-    .select({ id: tags.id })
-    .from(tags)
-    .where(inArray(tags.name, sorted));
-  if (resolved.length !== sorted.length)
-    throw new ApiError(
-      500,
-      "Failed to resolve question tags",
-      "QUESTION_TAGS_ERROR",
-    );
-  await tx
-    .insert(questionTags)
-    .values(resolved.map(({ id }) => ({ questionId, tagId: id })));
 }
 async function syncJob(tx: Tx, id: string, authorId: string) {
   await tx.insert(outboxJobs).values({
@@ -327,7 +351,12 @@ export async function createQuestion(
         "Failed to create question",
         "QUESTION_CREATE_FAILED",
       );
-    await replaceTags(tx, q.id, input.tags);
+    await syncContentTags(
+      tx,
+      "question",
+      q.id,
+      input.tags,
+    );
     await syncJob(tx, q.id, userId);
     return q.id;
   });
@@ -363,7 +392,17 @@ export async function updateQuestion(
 
     await tx.update(questions).set(patch).where(eq(questions.id, id));
 
-    if (input.tags !== undefined) await replaceTags(tx, id, input.tags);
+    if (
+      input.tags !== undefined ||
+      body !== undefined
+    ) {
+      await syncContentTags(
+        tx,
+        "question",
+        id,
+        input.tags,
+      );
+    }
     // Empty imageIds removes relationships; omitted imageIds preserves them.
     if (input.imageIds !== undefined) {
       await tx.delete(questionImages).where(eq(questionImages.questionId, id));
@@ -455,8 +494,14 @@ export async function findQuestionsByIds(
     return [];
   }
 
-  return db
-    .select(selection(viewerId))
+  const rows = await db
+    .select({
+      ...selection(viewerId),
+      descriptionDocument:
+        questions.descriptionDocument,
+    })
     .from(questions)
     .where(inArray(questions.id, [...new Set(ids)]));
+
+  return rows.map(withQuestionPreview);
 }

@@ -17,16 +17,16 @@ import {
   CardContent,
 } from "@/components/ui/card";
 
-import DeveloperCard from "./DeveloperCard";
-
-interface DeveloperListProps {
-  source: ProfileListSource;
-}
+import DeveloperCard, {
+  DeveloperCardSkeleton,
+} from "./DeveloperCard";
 
 export default function DeveloperList({
   source,
-}: DeveloperListProps) {
-  const query = useInfiniteProfiles(source);
+}: {
+  source: ProfileListSource;
+}) {
+  const query = useInfiniteProfiles(source, 20);
 
   const profiles = [
     ...new Map(
@@ -39,34 +39,15 @@ export default function DeveloperList({
     ).values(),
   ];
 
-  const emptyMessage =
-    source.kind === "followers"
-      ? "No followers yet"
-      : source.kind === "following"
-        ? "Not following anyone yet"
-        : "No developers found";
-
   if (query.isPending) {
     return (
-      <div className="grid gap-4 md:grid-cols-2">
-        {[1, 2, 3, 4].map((index) => (
-          <Card key={index}>
-            <CardContent className="animate-pulse space-y-4 p-5">
-              <div className="flex items-center gap-3">
-                <div className="h-12 w-12 rounded-full bg-muted" />
-
-                <div className="flex-1 space-y-2">
-                  <div className="h-3 w-32 rounded bg-muted" />
-
-                  <div className="h-3 w-24 rounded bg-muted" />
-                </div>
-              </div>
-
-              <div className="h-10 rounded bg-muted" />
-
-              <div className="h-8 rounded bg-muted" />
-            </CardContent>
-          </Card>
+      <div
+        aria-busy="true"
+        aria-label="Loading developers"
+        className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3"
+      >
+        {Array.from({ length: 6 }, (_, index) => (
+          <DeveloperCardSkeleton key={index} />
         ))}
       </div>
     );
@@ -75,10 +56,10 @@ export default function DeveloperList({
   if (query.isError && !query.data) {
     return (
       <Card>
-        <CardContent className="space-y-4 p-8 text-center">
-          <h2 className="font-semibold">
-            Unable to load developers
-          </h2>
+        <CardContent className="space-y-3 p-8 text-center">
+          <p className="text-sm text-muted-foreground">
+            Unable to load developers.
+          </p>
 
           <Button
             variant="outline"
@@ -91,59 +72,80 @@ export default function DeveloperList({
     );
   }
 
+  if (!profiles.length) {
+    const message =
+      source.kind === "followers"
+        ? "No followers yet"
+        : source.kind === "following"
+          ? "Not following anyone yet"
+          : "No developers found";
+
+    return (
+      <Card>
+        <CardContent className="flex flex-col items-center gap-3 p-10 text-center">
+          <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10">
+            <Users className="h-7 w-7 text-primary" />
+          </div>
+
+          <h2 className="font-semibold">{message}</h2>
+
+          {source.kind === "directory" && (
+            <p className="text-sm text-muted-foreground">
+              Try a different name or technology interest.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <div className="space-y-5">
-      {profiles.length ? (
-        <div className="grid gap-4 md:grid-cols-2">
-          {profiles.map((profile) => (
-            <DeveloperCard
-              key={profile.id}
-              profile={profile}
-            />
-          ))}
-        </div>
-      ) : (
-        <Card>
-          <CardContent
-            className="
-              flex flex-col items-center
-              gap-3 p-10 text-center
-            "
+      {query.isError && !query.isFetchNextPageError && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"
+        >
+          <p className="text-sm text-muted-foreground">
+            Unable to refresh developers.
+          </p>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void query.refetch()}
           >
-            <Users className="h-10 w-10 text-muted-foreground" />
-
-            <h2 className="font-semibold">
-              {emptyMessage}
-            </h2>
-
-            {source.kind === "directory" && (
-              <p className="text-sm text-muted-foreground">
-                Try a different name or technology.
-              </p>
-            )}
-          </CardContent>
-        </Card>
+            Retry
+          </Button>
+        </div>
       )}
+
+      <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+        {profiles.map((profile) => (
+          <DeveloperCard
+            key={profile.id}
+            profile={profile}
+          />
+        ))}
+      </div>
 
       {query.hasNextPage && (
         <div className="flex justify-center">
           <Button
             variant="outline"
             disabled={query.isFetching}
-            onClick={() =>
-              void query.fetchNextPage()
-            }
+            onClick={() => void query.fetchNextPage()}
+            className="gap-2"
           >
             {query.isFetchingNextPage ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-
+                <Loader2 className="h-4 w-4 animate-spin" />
                 Loading...
               </>
             ) : query.isFetchNextPageError ? (
               "Retry loading more"
             ) : (
-              "Load more"
+              "Load more developers"
             )}
           </Button>
         </div>

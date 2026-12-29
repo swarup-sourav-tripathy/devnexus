@@ -23,6 +23,7 @@ export const useCreatePost = () =>
       "feed",
       "profiles",
       "search",
+      "analytics",
     ],
   );
 
@@ -35,6 +36,7 @@ export const useUpdatePost = () =>
       "feed",
       "bookmarks",
       "search",
+      "analytics",
     ],
     true,
     async (post, _, client, userId) => {
@@ -58,6 +60,7 @@ export const useDeletePost = () =>
       "bookmarks",
       "profiles",
       "search",
+      "analytics",
     ],
     true,
     async (_, id, client, userId) => {

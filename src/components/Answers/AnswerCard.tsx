@@ -58,6 +58,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/use-toast";
 
 import RichTextViewer from "@/components/Text-Editor/RichTextViewer";
+import RelativeTime from "@/components/Utils/RelativeTime";
 
 import {
   plainTextToDocument,
@@ -203,18 +204,18 @@ export default function AnswerCard({
       <Card
         id={`answer-${answer.id}`}
         className={cn(
-          "scroll-mt-24 overflow-hidden",
+          "scroll-mt-24 overflow-hidden rounded-xl",
           answer.accepted &&
-            "border-emerald-500/50",
+            "border-emerald-500/40 border-l-4 border-l-emerald-500",
         )}
       >
-        <CardContent className="space-y-4 p-5 sm:p-6">
+        <CardContent className="space-y-4 p-4 sm:p-5">
           {answer.accepted && (
             <div
-              className="flex w-fit items-center
-                gap-2 rounded-md bg-emerald-500/10
-                px-3 py-1.5 text-sm font-medium
-                text-emerald-600 dark:text-emerald-400"
+              className="flex items-center gap-2
+                rounded-lg bg-emerald-500/10
+                px-3 py-2 text-xs font-semibold
+                text-emerald-700 dark:text-emerald-400"
             >
               <CheckCircle2 className="h-4 w-4" />
 
@@ -252,21 +253,10 @@ export default function AnswerCard({
                   @{answer.author.username}
                 </p>
 
-                <time
-                  dateTime={answer.createdAt}
+                <RelativeTime
+                  date={answer.createdAt}
                   className="text-xs text-muted-foreground"
-                >
-                  {new Date(
-                    answer.createdAt,
-                  ).toLocaleDateString(
-                    undefined,
-                    {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    },
-                  )}
-                </time>
+                />
               </div>
             </Link>
 
@@ -342,6 +332,7 @@ export default function AnswerCard({
             <RichTextViewer
               document={answer.contentDocument}
               text={answer.content}
+              className="devnexus-reading"
             />
           )}
 
@@ -350,7 +341,10 @@ export default function AnswerCard({
               justify-between gap-3 border-t pt-3"
           >
             <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-1">
+              <div
+                className="flex items-center gap-0.5
+                  rounded-lg border bg-muted/30 p-0.5"
+              >
                 <Button
                   variant="ghost"
                   size="icon"
@@ -361,7 +355,7 @@ export default function AnswerCard({
                   }
                   onClick={() => handleVote(1)}
                   className={cn(
-                    "h-9 w-9",
+                    "h-8 w-8 rounded-md motion-safe:transition-transform motion-safe:active:scale-90",
                     answer.viewerVote === 1 &&
                       "bg-primary/10 text-primary",
                   )}
@@ -383,7 +377,7 @@ export default function AnswerCard({
                   }
                   onClick={() => handleVote(-1)}
                   className={cn(
-                    "h-9 w-9",
+                    "h-8 w-8 rounded-md motion-safe:transition-transform motion-safe:active:scale-90",
 
                     answer.viewerVote === -1 &&
                       "bg-destructive/10 text-destructive",

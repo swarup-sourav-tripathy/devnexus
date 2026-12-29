@@ -32,6 +32,7 @@ import {
   type SearchInput,
   type SearchCursorInput,
 } from "@/validation/search.validation";
+import { tagSchema } from "@/validation/common.validation";
 
 import type {
   SearchResult,
@@ -116,13 +117,24 @@ async function keywordSearch(
 
   const includeDoubts =
     contentType === "all" || contentType === "doubt";
+  const parsedHashtag = filters.q.startsWith("#")
+    ? tagSchema.safeParse(filters.q.slice(1))
+    : null;
+
+  const hashtag = parsedHashtag?.success
+    ? parsedHashtag.data
+    : undefined;
+
+  const tagOnly = hashtag !== undefined;
+  const activeTag = hashtag ?? filters.tag;
+
   const postCategoryCondition = contentType === "all"
     ? sql`TRUE`
     : contentType === "doubt"
       ? sql`FALSE`
       : sql`${posts.category} = ${contentType}`;
 
-  const questionTagCondition = filters.tag
+  const questionTagCondition = activeTag
     ? sql`
         EXISTS (
           SELECT 1
@@ -130,12 +142,12 @@ async function keywordSearch(
           INNER JOIN ${tags}
             ON ${questionTags.tagId} = ${tags.id}
           WHERE ${questionTags.questionId} = ${questions.id}
-          AND ${tags.name} = ${filters.tag}
+          AND ${tags.name} = ${activeTag}
         )
       `
     : sql`TRUE`;
 
-  const postTagCondition = filters.tag
+  const postTagCondition = activeTag
     ? sql`
         EXISTS (
           SELECT 1
@@ -143,7 +155,7 @@ async function keywordSearch(
           INNER JOIN ${tags}
             ON ${postTags.tagId} = ${tags.id}
           WHERE ${postTags.postId} = ${posts.id}
-          AND ${tags.name} = ${filters.tag}
+          AND ${tags.name} = ${activeTag}
         )
       `
     : sql`TRUE`;
@@ -178,7 +190,8 @@ async function keywordSearch(
           ${filters.q}
         ) AS tsq
       ) AS parsed
-      WHERE querytree(parsed.tsq) NOT IN ('', 'T')
+      WHERE ${tagOnly}::boolean
+        OR querytree(parsed.tsq) NOT IN ('', 'T')
     ),
     candidates AS (
       SELECT
@@ -190,11 +203,16 @@ async function keywordSearch(
         ${questions.description} AS body,
         ${questions.createdAt} AS content_created_at,
         NULL::uuid AS matched_answer_id,
-        ${relevanceScore(questionVector)} AS score
+        ${tagOnly
+          ? sql`0::int`
+          : relevanceScore(questionVector)} AS score
       FROM ${questions}
       CROSS JOIN search_query
       WHERE ${includeDoubts}::boolean
-        AND ${questionVector} @@ search_query.tsq
+        AND (
+          ${tagOnly}::boolean
+          OR ${questionVector} @@ search_query.tsq
+        )
         AND ${questionTagCondition}
       UNION ALL
       SELECT
@@ -206,11 +224,16 @@ async function keywordSearch(
         ${posts.content} AS body,
         ${posts.createdAt} AS content_created_at,
         NULL::uuid AS matched_answer_id,
-        ${relevanceScore(postVector)} AS score
+        ${tagOnly
+          ? sql`0::int`
+          : relevanceScore(postVector)} AS score
       FROM ${posts}
       CROSS JOIN search_query
       WHERE ${postCategoryCondition}
-        AND ${postVector} @@ search_query.tsq
+        AND (
+          ${tagOnly}::boolean
+          OR ${postVector} @@ search_query.tsq
+        )
         AND ${postTagCondition}
       UNION ALL
       SELECT
@@ -227,7 +250,7 @@ async function keywordSearch(
       INNER JOIN ${questions}
         ON ${answers.questionId} = ${questions.id}
       CROSS JOIN search_query
-      WHERE ${includeDoubts}::boolean
+      WHERE ${includeDoubts && !tagOnly}::boolean
         AND ${answerVector} @@ search_query.tsq
         AND ${questionTagCondition}
     ),
@@ -263,15 +286,18 @@ async function keywordSearch(
         p.content_created_at AT TIME ZONE 'UTC',
         'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
       ) AS "createdAt",
-      LEFT(
-        ts_headline(
-          'simple'::regconfig,
-          p.body,
-          search_query.tsq,
-          'StartSel=[, StopSel=], MaxWords=30, MinWords=10, MaxFragments=2'
-        ),
-        500
-      ) AS excerpt,
+      CASE
+        WHEN ${tagOnly}::boolean THEN LEFT(p.body, 500)
+        ELSE LEFT(
+          ts_headline(
+            'simple'::regconfig,
+            p.body,
+            search_query.tsq,
+            'StartSel=[, StopSel=], MaxWords=30, MinWords=10, MaxFragments=2'
+          ),
+          500
+        )
+      END AS excerpt,
       CASE
         WHEN p.target_type = 'question' THEN ARRAY(
           SELECT ${tags.name}

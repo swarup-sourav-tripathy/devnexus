@@ -29,6 +29,7 @@ import {
 } from "@/db/schema";
 
 import { ApiError } from "@/app/server/utils/api-error";
+import { buildHashtagPreview } from "@/lib/hashtags";
 import { validate } from "@/app/server/utils/validation";
 import {
   VALIDATION_LIMITS,
@@ -58,6 +59,8 @@ import {
   enqueueRepostCleanupForTarget,
   enqueueRepostRefreshForTarget,
 } from "@/app/server/jobs/repost-sync";
+import { syncContentTags } from
+  "@/app/server/utils/content-tags";
 
 type Transaction = Parameters<
   Parameters<typeof db.transaction>[0]
@@ -96,12 +99,23 @@ function postSelection(viewerId: string) {
     `,
     tags: sql<string[]>`
       ARRAY(
-        SELECT ${tags.name}
-        FROM ${postTags}
-        INNER JOIN ${tags}
-          ON ${postTags.tagId} = ${tags.id}
-        WHERE ${postTags.postId} = ${posts.id}
-        ORDER BY ${tags.name}
+        SELECT t.name
+        FROM ${postTags} AS pt
+        INNER JOIN ${tags} AS t
+          ON pt.tag_id = t.id
+        WHERE pt.post_id = "posts"."id"
+        ORDER BY t.name
+      )
+    `,
+    manualTags: sql<string[]>`
+      ARRAY(
+        SELECT t.name
+        FROM ${postTags} AS pt
+        INNER JOIN ${tags} AS t
+          ON pt.tag_id = t.id
+        WHERE pt.post_id = "posts"."id"
+          AND pt.manual = true
+        ORDER BY t.name
       )
     `,
     imageIds: sql<string[]>`
@@ -126,8 +140,8 @@ function postSelection(viewerId: string) {
     commentCount: sql<number>`
       (
         SELECT COUNT(*)::int
-        FROM ${comments}
-        WHERE ${comments.postId} = ${posts.id}
+        FROM ${comments} AS c
+        WHERE c.post_id = "posts"."id"
       )
     `,
     liked: sql<boolean>`
@@ -141,26 +155,41 @@ function postSelection(viewerId: string) {
     bookmarked: sql<boolean>`
       EXISTS (
         SELECT 1
-        FROM ${bookmarks}
-        WHERE ${bookmarks.postId} = ${posts.id}
-        AND ${bookmarks.userId} = ${viewerId}
+        FROM ${bookmarks} AS b
+        WHERE b.post_id = "posts"."id"
+          AND b.user_id = ${viewerId}
       )
     `,
     repostCount: sql<number>`
       (
         SELECT COUNT(*)::int
-        FROM ${reposts}
-        WHERE ${reposts.postId} = ${posts.id}
+        FROM ${reposts} AS r
+        WHERE r.post_id = "posts"."id"
       )
     `,
     reposted: sql<boolean>`
       EXISTS (
         SELECT 1
-        FROM ${reposts}
-        WHERE ${reposts.postId} = ${posts.id}
-        AND ${reposts.userId} = ${viewerId}
+        FROM ${reposts} AS r
+        WHERE r.post_id = "posts"."id"
+          AND r.user_id = ${viewerId}
       )
     `,
+  };
+}
+
+function withPostPreview(post: Post): Post {
+  const {
+    contentDocument,
+    ...data
+  } = post;
+
+  return {
+    ...data,
+    hashtagPreview: buildHashtagPreview(
+      contentDocument,
+      data.content,
+    ),
   };
 }
 
@@ -201,10 +230,15 @@ export async function findPostsByIds(
     return [];
   }
 
-  return db
-    .select(postSelection(viewerId))
+  const rows = await db
+    .select({
+      ...postSelection(viewerId),
+      contentDocument: posts.contentDocument,
+    })
     .from(posts)
     .where(inArray(posts.id, [...new Set(ids)]));
+
+  return rows.map(withPostPreview);
 }
 
 function decodePostCursor(value: string): PostCursorInput {
@@ -291,13 +325,20 @@ export async function listPosts(
     ? [desc(postLikeCount), desc(posts.createdAt), desc(posts.id)]
     : [desc(posts.createdAt), desc(posts.id)];
   const rows = await db
-    .select(postSelection(viewerId))
+    .select({
+      ...postSelection(viewerId),
+      contentDocument: posts.contentDocument,
+    })
     .from(posts)
     .where(and(...conditions))
     .orderBy(...ordering)
     .limit(limit + 1);
 
-  return paginate(rows, limit, (post) => encodePostCursor(post, filters));
+  return paginate(
+    rows.map(withPostPreview),
+    limit,
+    (post) => encodePostCursor(post, filters),
+  );
 }
 
 async function ensurePostActor(tx: Transaction, userId: string) {
@@ -332,28 +373,6 @@ function ensurePostOwner(authorId: string, userId: string) {
   if (authorId !== userId) {
     throw new ApiError(403, "You are not authorized to modify this post", "POST_FORBIDDEN");
   }
-}
-
-async function replacePostTags(
-  tx: Transaction,
-  postId: string,
-  tagNames: string[],
-) {
-  const sortedTags = [...tagNames].sort();
-  if (sortedTags.length > 0) {
-    await tx.insert(tags).values(sortedTags.map((name) => ({ name }))).onConflictDoNothing({ target: tags.name });
-  }
-  await tx.delete(postTags).where(eq(postTags.postId, postId));
-  if (sortedTags.length === 0) return;
-
-  const selectedTags = await tx
-    .select({ id: tags.id })
-    .from(tags)
-    .where(inArray(tags.name, sortedTags));
-  if (selectedTags.length !== sortedTags.length) {
-    throw new ApiError(500, "Failed to resolve post tags", "POST_TAGS_ERROR");
-  }
-  await tx.insert(postTags).values(selectedTags.map((tag) => ({ postId, tagId: tag.id })));
 }
 
 async function queuePostSync(
@@ -396,7 +415,12 @@ export async function createPost(
     if (!post) {
       throw new ApiError(500, "Failed to create post", "POST_CREATE_FAILED");
     }
-    await replacePostTags(tx, post.id, input.tags);
+    await syncContentTags(
+      tx,
+      "post",
+      post.id,
+      input.tags,
+    );
     await queuePostSync(tx, post.id, userId);
     return readPost(tx, post.id, userId);
   });
@@ -439,8 +463,16 @@ export async function updatePost(
       .update(posts)
       .set(patch)
       .where(eq(posts.id, postId));
-    if (input.tags !== undefined) {
-      await replacePostTags(tx, postId, input.tags);
+    if (
+      input.tags !== undefined ||
+      body !== undefined
+    ) {
+      await syncContentTags(
+        tx,
+        "post",
+        postId,
+        input.tags,
+      );
     }
     if (input.imageIds !== undefined) {
       await tx.delete(postImages).where(eq(postImages.postId, postId));

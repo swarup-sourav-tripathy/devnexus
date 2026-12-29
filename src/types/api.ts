@@ -7,6 +7,7 @@ import type {
 import type {
   RichTextDocument,
 } from "@/lib/rich-text";
+import type { HashtagPart } from "@/lib/hashtags";
 
 export type Id = string;
 export interface Page<T> {
@@ -95,6 +96,8 @@ export interface Question {
   description: string;
   descriptionDocument?: RichTextDocument | null;
   tags: string[];
+  manualTags?: string[];
+  hashtagPreview?: HashtagPart[];
   imageUrls: string[];
   imageIds: Id[];
   votes: number;
@@ -140,6 +143,8 @@ export interface Post {
   contentDocument?: RichTextDocument | null;
   views: number;
   tags: string[];
+  manualTags?: string[];
+  hashtagPreview?: HashtagPart[];
   imageIds: Id[];
   imageUrls: string[];
   likeCount: number;
@@ -275,8 +280,12 @@ export interface Bookmark extends ContentTarget {
   createdAt: string;
 }
 
+export type BookmarkSort = "newest" | "oldest";
+
 export interface BookmarkFilters extends Pagination {
   contentType?: ContentType | "all";
+  q?: string;
+  sort?: BookmarkSort;
 }
 
 export interface BookmarkInput extends ContentTarget {
@@ -511,4 +520,33 @@ export interface Usage {
   aiRequestsLimit: number;
   semanticSearchesUsed: number;
   semanticSearchesLimit: number;
+}
+
+export interface ContributionActivity {
+  date: string;
+
+  published: number;
+  answers: number;
+  comments: number;
+}
+
+export interface MyContentAnalytics {
+  summary: {
+    doubts: number;
+    discussions: number;
+    suggestions: number;
+
+    answers: number;
+    acceptedAnswers: number;
+    comments: number;
+
+    views: number;
+
+    likesReceived: number;
+    upvotesReceived: number;
+    commentsReceived: number;
+    repostsReceived: number;
+  };
+
+  activity: ContributionActivity[];
 }

@@ -87,12 +87,13 @@ export default function ForgetPwd({
   }
 
   return (
-    <Card className="w-full max-w-md shadow-sm">
-      <CardHeader className="space-y-3">
+    <Card className="w-full border-0 bg-transparent shadow-none">
+      <CardHeader className="space-y-3 px-0">
         <div
-          className="flex h-12 w-12 items-center
-            justify-center rounded-xl bg-accent
-            text-accent-foreground"
+          className="flex h-14 w-14 items-center
+            justify-center rounded-2xl border
+            border-primary/20 bg-primary/10
+            text-primary"
         >
           {sentMessage ? (
             <CheckCircle2 className="h-6 w-6" />
@@ -101,7 +102,7 @@ export default function ForgetPwd({
           )}
         </div>
 
-        <CardTitle className="text-2xl font-bold tracking-tight">
+        <CardTitle className="text-3xl font-bold tracking-tight">
           {sentMessage
             ? "Check your email"
             : "Forgot your password?"}
@@ -113,7 +114,7 @@ export default function ForgetPwd({
         </CardDescription>
       </CardHeader>
 
-      <CardContent>
+      <CardContent className="px-0">
         {sentMessage ? (
           <Button
             type="button"
@@ -158,7 +159,7 @@ export default function ForgetPwd({
                         type="email"
                         autoComplete="email"
                         placeholder="you@example.com"
-                        className="h-11"
+                        className="h-12 rounded-xl bg-background"
                         disabled={pending}
                       />
                     </FormControl>
@@ -181,7 +182,8 @@ export default function ForgetPwd({
 
               <Button
                 type="submit"
-                className="h-11 w-full"
+                className="h-12 w-full rounded-xl font-semibold
+                  transition-all motion-safe:active:scale-[0.98]"
                 disabled={pending}
               >
                 {pending ? (

@@ -65,6 +65,7 @@ import { ApiError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
 import { getInitials } from "@/helper/getInitials";
+import RelativeTime from "@/components/Utils/RelativeTime";
 
 import type {
   Comment,
@@ -218,10 +219,14 @@ function CommentItem({
       <article
         id={`comment-${comment.id}`}
         className={cn(
-          "min-w-0 space-y-3 rounded-lg p-3",
+          "min-w-0 space-y-2 rounded-lg",
+
+          depth === 0
+            ? "border border-border/60 bg-background/40 p-3"
+            : "py-2",
 
           comment.pinSlot !== null &&
-            "border border-primary/30 bg-primary/5",
+            "border-primary/30 bg-primary/5",
         )}
       >
         {comment.pinSlot !== null && (
@@ -229,7 +234,7 @@ function CommentItem({
             <Pin className="h-3.5 w-3.5" />
 
             {comment.pinSlot === "author"
-              ? "Pinned · Author comment"
+              ? "Pinned author comment"
               : "Pinned by author"}
           </div>
         )}
@@ -261,15 +266,15 @@ function CommentItem({
               </p>
 
               <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                <time dateTime={comment.createdAt}>
-                  {new Date(
-                    comment.createdAt,
-                  ).toLocaleDateString()}
-                </time>
+                <RelativeTime date={comment.createdAt} />
 
                 {comment.authorId === ownerId && (
-                  <span className="text-primary">
-                    · Author
+                  <span
+                    className="rounded-sm bg-primary/10
+                      px-1.5 py-0.5 text-[10px]
+                      font-medium text-primary"
+                  >
+                    Author
                   </span>
                 )}
               </div>
@@ -352,7 +357,10 @@ function CommentItem({
             }}
           />
         ) : (
-          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
+          <p
+            className="whitespace-pre-wrap text-sm
+              leading-relaxed [overflow-wrap:anywhere]"
+          >
             {comment.content}
           </p>
         )}
@@ -442,10 +450,11 @@ function CommentItem({
         {showReplies && (
           <div
             className={cn(
-              "min-w-0",
+              "min-w-0 space-y-1",
 
-              depth < 2 &&
-                "ml-2 border-l pl-2",
+              depth < 2
+                ? "ml-2 border-l-2 border-primary/20 pl-3"
+                : "border-t border-border/50 pt-2",
             )}
           >
             <CommentList
@@ -572,11 +581,26 @@ function CommentList({
 
   if (!items.length) {
     return (
-      <p className="p-6 text-center text-sm text-muted-foreground">
-        {parentCommentId
-          ? "No replies yet."
-          : "No comments yet. Start the conversation."}
-      </p>
+      <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
+        <div
+          className="flex h-11 w-11 items-center
+            justify-center rounded-xl bg-primary/10"
+        >
+          <MessageCircle className="h-5 w-5 text-primary" />
+        </div>
+
+        <p className="text-sm font-medium">
+          {parentCommentId
+            ? "No replies yet"
+            : "No comments yet"}
+        </p>
+
+        {!parentCommentId && (
+          <p className="text-xs text-muted-foreground">
+            Be the first to start the conversation.
+          </p>
+        )}
+      </div>
     );
   }
 
@@ -642,7 +666,10 @@ export default function CommentThread({
         />
       </div>
 
-      <div className="shrink-0 border-t bg-card p-3">
+      <div
+        className="shrink-0 border-t bg-card p-3
+          pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      >
         <CommentForm
           onSubmit={async (content) => {
             await create.mutateAsync({

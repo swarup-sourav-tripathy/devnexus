@@ -11,17 +11,36 @@ import {
 
 import { cn } from "@/lib/utils";
 
+import {
+  splitHashtags,
+  canExtractHashtags,
+} from "@/lib/hashtags";
+
+import RichTextCodeBlock from "./RichTextCodeBlock";
+import HashtagText from "./HashtagText";
+
 import "./prosemirror.css";
 
 interface RichTextViewerProps {
   document?: RichTextDocument | null;
   text: string;
   className?: string;
+  linkHashtags?: boolean;
 }
 
 function renderText(
   node: RichTextDocument,
+  linkHashtags: boolean,
 ): ReactNode {
+  const initialContent =
+    linkHashtags && canExtractHashtags(node)
+      ? (
+          <HashtagText
+            parts={splitHashtags(node.text ?? "")}
+          />
+        )
+      : node.text ?? "";
+
   return (node.marks ?? []).reduce<ReactNode>(
     (content, mark) => {
       switch (mark.type) {
@@ -62,21 +81,25 @@ function renderText(
           return content;
       }
     },
-    node.text ?? "",
+    initialContent,
   );
 }
 
 function renderNode(
   node: RichTextDocument,
+  linkHashtags: boolean,
 ): ReactNode {
   if (node.type === "text") {
-    return renderText(node);
+    return renderText(node, linkHashtags);
   }
 
   const children = (node.content ?? []).map(
     (child, index) => (
       <Fragment key={index}>
-        {renderNode(child)}
+        {renderNode(
+          child,
+          linkHashtags && node.type !== "codeBlock",
+        )}
       </Fragment>
     ),
   );
@@ -169,12 +192,27 @@ function renderNode(
         <blockquote>{children}</blockquote>
       );
 
-    case "codeBlock":
+    case "codeBlock": {
+      const code = (node.content ?? [])
+        .map((child) =>
+          child.type === "hardBreak"
+            ? "\n"
+            : child.text ?? "",
+        )
+        .join("");
+
+      const language =
+        typeof node.attrs?.language === "string"
+          ? node.attrs.language
+          : undefined;
+
       return (
-        <pre>
-          <code>{children}</code>
-        </pre>
+        <RichTextCodeBlock
+          code={code}
+          language={language}
+        />
       );
+    }
 
     case "horizontalRule":
       return <hr />;
@@ -191,6 +229,7 @@ export default function RichTextViewer({
   document,
   text,
   className,
+  linkHashtags = false,
 }: RichTextViewerProps) {
   const content =
     document?.type === "doc" &&
@@ -206,7 +245,10 @@ export default function RichTextViewer({
         className,
       )}
     >
-      {renderNode(content)}
+      {renderNode(
+        content,
+        linkHashtags && Boolean(document),
+      )}
     </div>
   );
 }

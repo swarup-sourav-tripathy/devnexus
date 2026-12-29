@@ -9,18 +9,29 @@ import {
 import { useRouter } from "next/navigation";
 
 import {
+  LayoutGroup,
+  motion,
+  useReducedMotion,
+} from "framer-motion";
+
+import {
   Search,
   Loader2,
   X,
+  Users,
+  Sparkles,
+  TrendingUp,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+
 import {
   Tabs,
   TabsList,
   TabsTrigger,
+  TabsContent,
 } from "@/components/ui/tabs";
 
 import {
@@ -30,26 +41,41 @@ import {
 import type {
   ProfileDiscoveryFilters,
 } from "@/hooks/queries/useProfile";
+
 import type {
   DeveloperDiscoveryMode,
 } from "@/types/api";
 
 import DeveloperList from "./DeveloperList";
-import DeveloperRecommendations from
-  "./DeveloperRecommendations";
+import DeveloperRecommendations from "./DeveloperRecommendations";
 
-export default function DeveloperDiscovery({
+const discoveryModes = [
+  {
+    value: "for-you",
+    label: "For you",
+    icon: Sparkles,
+  },
+  {
+    value: "top-contributors",
+    label: "Top contributors",
+    icon: TrendingUp,
+  },
+  {
+    value: "all",
+    label: "All developers",
+    icon: Users,
+  },
+] as const;
+
+function DeveloperFilters({
   filters,
-  mode,
+  pending,
+  navigate,
 }: {
   filters: ProfileDiscoveryFilters;
-  mode: DeveloperDiscoveryMode;
+  pending: boolean;
+  navigate: (href: string) => void;
 }) {
-  const router = useRouter();
-
-  const [pending, startTransition] =
-    useTransition();
-
   const [searchText, setSearchText] =
     useState(filters.q ?? "");
 
@@ -65,12 +91,10 @@ export default function DeveloperDiscovery({
 
     setError("");
 
-    const result =
-      profileListQuerySchema.safeParse({
-        q: searchText.trim() || undefined,
-
-        tag: tagText.trim() || undefined,
-      });
+    const result = profileListQuerySchema.safeParse({
+      q: searchText.trim() || undefined,
+      tag: tagText.trim() || undefined,
+    });
 
     if (!result.success) {
       setError(
@@ -81,9 +105,9 @@ export default function DeveloperDiscovery({
       return;
     }
 
-    const params = new URLSearchParams();
-
-    params.set("mode", "all");
+    const params = new URLSearchParams({
+      mode: "all",
+    });
 
     if (result.data.q) {
       params.set("q", result.data.q);
@@ -93,13 +117,7 @@ export default function DeveloperDiscovery({
       params.set("tag", result.data.tag);
     }
 
-    const href = params.size
-      ? `/users?${params.toString()}`
-      : "/users";
-
-    startTransition(() => {
-      router.push(href);
-    });
+    navigate(`/users?${params.toString()}`);
   }
 
   function clearFilters() {
@@ -108,23 +126,153 @@ export default function DeveloperDiscovery({
     setError("");
 
     if (filters.q || filters.tag) {
-      startTransition(() => {
-        router.push("/users?mode=all");
-      });
+      navigate("/users?mode=all");
     }
   }
 
   return (
-    <section className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">
-          Developers
-        </h1>
+    <form
+      onSubmit={handleSearch}
+      className="space-y-4 rounded-xl border bg-card p-4 sm:p-5"
+    >
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.65fr)_auto] lg:items-end">
+        <div className="min-w-0 space-y-2">
+          <Label htmlFor="developer-search">
+            Name or username
+          </Label>
 
-        <p className="mt-2 text-sm text-muted-foreground">
-          Discover developers with similar technology interests.
-        </p>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+
+            <Input
+              id="developer-search"
+              maxLength={80}
+              disabled={pending}
+              value={searchText}
+              placeholder="Search developers..."
+              className="h-10 pl-9"
+              onChange={(event) => {
+                setSearchText(event.target.value);
+                setError("");
+              }}
+            />
+          </div>
+        </div>
+
+        <div className="min-w-0 space-y-2">
+          <Label htmlFor="developer-technology">
+            Technology
+          </Label>
+
+          <Input
+            id="developer-technology"
+            maxLength={35}
+            disabled={pending}
+            value={tagText}
+            placeholder="e.g. react"
+            className="h-10"
+            onChange={(event) => {
+              setTagText(event.target.value);
+              setError("");
+            }}
+          />
+        </div>
+
+        <Button
+          type="submit"
+          disabled={pending}
+          className="h-10 gap-2 sm:col-span-2 lg:col-span-1"
+        >
+          {pending ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Search className="h-4 w-4" />
+          )}
+
+          Search
+        </Button>
       </div>
+
+      {(filters.q ||
+        filters.tag ||
+        searchText ||
+        tagText) && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2">
+            {filters.q && (
+              <span className="max-w-full break-all rounded-md border bg-muted/50 px-2.5 py-1 text-xs">
+                Name: {filters.q}
+              </span>
+            )}
+
+            {filters.tag && (
+              <span className="max-w-full break-all rounded-md bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
+                #{filters.tag}
+              </span>
+            )}
+          </div>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={pending}
+            onClick={clearFilters}
+            className="gap-2 text-muted-foreground"
+          >
+            <X className="h-3.5 w-3.5" />
+            Clear filters
+          </Button>
+        </div>
+      )}
+
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+export default function DeveloperDiscovery({
+  filters,
+  mode,
+}: {
+  filters: ProfileDiscoveryFilters;
+  mode: DeveloperDiscoveryMode;
+}) {
+  const router = useRouter();
+
+  const reducedMotion = useReducedMotion();
+
+  const [pending, startTransition] =
+    useTransition();
+
+  function navigate(href: string) {
+    startTransition(() => {
+      router.push(href);
+    });
+  }
+
+  return (
+    <section className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            Developers
+          </h1>
+
+          <p className="mt-2 text-sm text-muted-foreground">
+            Find developers through shared interests,
+            contributions and community connections.
+          </p>
+        </div>
+
+        <div className="hidden h-12 w-12 items-center justify-center rounded-xl border bg-primary/10 text-primary sm:flex">
+          <Users className="h-6 w-6" />
+        </div>
+      </header>
 
       <Tabs
         value={mode}
@@ -134,142 +282,85 @@ export default function DeveloperDiscovery({
             value === "top-contributors" ||
             value === "all"
           ) {
-            startTransition(() => {
-              router.push(`/users?mode=${value}`);
-            });
+            navigate(`/users?mode=${value}`);
           }
         }}
       >
-        <TabsList className="grid h-auto w-full grid-cols-3">
-          <TabsTrigger value="for-you">
-            For you
-          </TabsTrigger>
+        <LayoutGroup id="developer-discovery-tabs">
+          <TabsList className="grid h-auto min-h-12 w-full grid-cols-3 gap-1 p-1">
+            {discoveryModes.map((item) => {
+              const active = item.value === mode;
+              const Icon = item.icon;
 
-          <TabsTrigger value="top-contributors">
-            Top contributors
-          </TabsTrigger>
+              return (
+                <TabsTrigger
+                  key={item.value}
+                  value={item.value}
+                  className="relative isolate flex min-h-10 items-center
+                    gap-2 whitespace-normal rounded-md px-2 py-2
+                    text-xs leading-tight sm:text-sm
+                    data-[state=active]:bg-transparent
+                    data-[state=active]:shadow-none"
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="developer-active-mode"
+                      initial={false}
+                      transition={
+                        reducedMotion
+                          ? { duration: 0 }
+                          : {
+                              type: "spring",
+                              stiffness: 420,
+                              damping: 38,
+                            }
+                      }
+                      className="pointer-events-none absolute inset-0 -z-10
+                        rounded-md bg-background shadow-sm"
+                    />
+                  )}
 
-          <TabsTrigger value="all">
-            All developers
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
+                  <Icon className="hidden h-4 w-4 shrink-0 sm:block" />
 
-      {mode === "all" ? (
-        <>
-          <form
-            onSubmit={handleSearch}
-            className="space-y-4 rounded-xl border bg-card p-4"
-          >
-        <div className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-          <div className="space-y-2">
-            <Label htmlFor="developer-search">
-              Name or username
-            </Label>
+                  <span>{item.label}</span>
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
+        </LayoutGroup>
 
-            <Input
-              id="developer-search"
-              maxLength={80}
-              disabled={pending}
-              value={searchText}
-              placeholder="Search developers..."
-              onChange={(event) => {
-                setSearchText(event.target.value);
-                setError("");
-              }}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="developer-technology">
-              Technology
-            </Label>
-
-            <Input
-              id="developer-technology"
-              maxLength={35}
-              disabled={pending}
-              value={tagText}
-              placeholder="e.g. react, python"
-              onChange={(event) => {
-                setTagText(event.target.value);
-                setError("");
-              }}
-            />
-          </div>
-
-          <Button
-            type="submit"
-            disabled={pending}
-            className="gap-2"
-          >
-            {pending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Search className="h-4 w-4" />
-            )}
-
-            Search
-          </Button>
-        </div>
-
-        {(filters.q ||
-          filters.tag ||
-          searchText ||
-          tagText) && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={pending}
-            onClick={clearFilters}
-            className="gap-2"
-          >
-            <X className="h-4 w-4" />
-
-            Clear filters
-          </Button>
-        )}
-
-        {error && (
-          <p
-            role="alert"
-            className="text-sm text-destructive"
-          >
-            {error}
-          </p>
-        )}
-          </form>
-
-          {(filters.q || filters.tag) && (
-            <div className="flex flex-wrap gap-2 text-sm text-muted-foreground">
-          {filters.q && (
-            <span>
-              Name: {filters.q}
-            </span>
-          )}
-
-          {filters.tag && (
-            <span className="font-medium text-primary">
-              #{filters.tag}
-            </span>
-          )}
-            </div>
-          )}
-
-          <DeveloperList
-            source={{
-              kind: "directory",
-              filters,
-            }}
-          />
-        </>
-      ) : (
-        <DeveloperRecommendations
+        <TabsContent
           key={mode}
-          mode={mode}
-        />
-      )}
+          value={mode}
+          className="mt-5 space-y-5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200"
+        >
+          {mode === "all" ? (
+            <>
+              <DeveloperFilters
+                key={JSON.stringify([
+                  filters.q ?? "",
+                  filters.tag ?? "",
+                ])}
+                filters={filters}
+                pending={pending}
+                navigate={navigate}
+              />
+
+              <DeveloperList
+                source={{
+                  kind: "directory",
+                  filters,
+                }}
+              />
+            </>
+          ) : (
+            <DeveloperRecommendations
+              key={mode}
+              mode={mode}
+            />
+          )}
+        </TabsContent>
+      </Tabs>
     </section>
   );
 }

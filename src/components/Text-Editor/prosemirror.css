@@ -185,3 +185,167 @@
 .devnexus-rich-text ::selection {
   background-color: hsl(var(--primary) / 0.2);
 }
+
+/* Read-only content */
+
+.devnexus-rich-text.devnexus-reading {
+  font-size: 1rem;
+  line-height: 1.85;
+}
+
+.devnexus-reading > * + * {
+  margin-top: 1rem;
+}
+
+/* Read-only code snippets */
+
+.devnexus-rich-text .devnexus-code-block {
+  white-space: normal;
+}
+
+.devnexus-rich-text .devnexus-code-block pre {
+  margin: 0;
+  padding: 1rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  white-space: pre;
+  overflow-x: auto;
+  line-height: 1.75;
+}
+
+.devnexus-rich-text .devnexus-code-block pre:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
+}
+
+.devnexus-rich-text .devnexus-code-block code {
+  font-size: 0.85rem;
+  tab-size: 2;
+}
+
+/* Syntax highlighting - light theme */
+
+:is(.devnexus-code-block, .devnexus-editor-code) .hljs-keyword,
+:is(.devnexus-code-block, .devnexus-editor-code) .hljs-selector-tag,
+:is(.devnexus-code-block, .devnexus-editor-code) .hljs-literal {
+  color: #7c3aed;
+}
+
+:is(.devnexus-code-block, .devnexus-editor-code) .hljs-string,
+:is(.devnexus-code-block, .devnexus-editor-code) .hljs-regexp {
+  color: #047857;
+}
+
+:is(.devnexus-code-block, .devnexus-editor-code) .hljs-number,
+:is(.devnexus-code-block, .devnexus-editor-code) .hljs-symbol,
+:is(.devnexus-code-block, .devnexus-editor-code) .hljs-type {
+  color: #b45309;
+}
+
+:is(.devnexus-code-block, .devnexus-editor-code) .hljs-title,
+:is(.devnexus-code-block, .devnexus-editor-code) .hljs-function,
+:is(.devnexus-code-block, .devnexus-editor-code) .hljs-built_in {
+  color: #1d4ed8;
+}
+
+:is(.devnexus-code-block, .devnexus-editor-code) .hljs-comment,
+:is(.devnexus-code-block, .devnexus-editor-code) .hljs-quote {
+  color: #64748b;
+  font-style: italic;
+}
+
+:is(.devnexus-code-block, .devnexus-editor-code) .hljs-attr,
+:is(.devnexus-code-block, .devnexus-editor-code) .hljs-variable,
+:is(.devnexus-code-block, .devnexus-editor-code) .hljs-property {
+  color: #be185d;
+}
+
+/* Syntax highlighting - dark theme */
+
+.dark :is(.devnexus-code-block, .devnexus-editor-code) .hljs-keyword,
+.dark :is(.devnexus-code-block, .devnexus-editor-code) .hljs-selector-tag,
+.dark :is(.devnexus-code-block, .devnexus-editor-code) .hljs-literal {
+  color: #c4b5fd;
+}
+
+.dark :is(.devnexus-code-block, .devnexus-editor-code) .hljs-string,
+.dark :is(.devnexus-code-block, .devnexus-editor-code) .hljs-regexp {
+  color: #86efac;
+}
+
+.dark :is(.devnexus-code-block, .devnexus-editor-code) .hljs-number,
+.dark :is(.devnexus-code-block, .devnexus-editor-code) .hljs-symbol,
+.dark :is(.devnexus-code-block, .devnexus-editor-code) .hljs-type {
+  color: #fbbf24;
+}
+
+.dark :is(.devnexus-code-block, .devnexus-editor-code) .hljs-title,
+.dark :is(.devnexus-code-block, .devnexus-editor-code) .hljs-function,
+.dark :is(.devnexus-code-block, .devnexus-editor-code) .hljs-built_in {
+  color: #93c5fd;
+}
+
+.dark :is(.devnexus-code-block, .devnexus-editor-code) .hljs-comment,
+.dark :is(.devnexus-code-block, .devnexus-editor-code) .hljs-quote {
+  color: #94a3b8;
+}
+
+.dark :is(.devnexus-code-block, .devnexus-editor-code) .hljs-attr,
+.dark :is(.devnexus-code-block, .devnexus-editor-code) .hljs-variable,
+.dark :is(.devnexus-code-block, .devnexus-editor-code) .hljs-property {
+  color: #f9a8d4;
+}
+
+/* Editable code blocks */
+
+.devnexus-rich-text pre.devnexus-editor-code {
+  position: relative;
+
+  padding: 1rem 1.25rem;
+  border-radius: 0.75rem;
+
+  background-color: hsl(var(--muted) / 0.65);
+  border: 1px solid hsl(var(--border));
+
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+
+  white-space: pre;
+  tab-size: 2;
+
+  transition: border-color 150ms ease;
+}
+
+.devnexus-rich-text pre.devnexus-editor-code code {
+  display: block;
+
+  padding: 0;
+  background: transparent;
+
+  font-size: 0.85rem;
+  line-height: 1.75;
+
+  overflow-wrap: normal;
+  white-space: inherit;
+}
+
+.devnexus-rich-text:focus-within
+  pre.devnexus-editor-code.ProseMirror-selectednode {
+  border-color: hsl(var(--primary) / 0.6);
+}
+
+.devnexus-rich-text pre::-webkit-scrollbar {
+  height: 7px;
+}
+
+.devnexus-rich-text pre::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.25);
+  border-radius: 999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .devnexus-rich-text pre.devnexus-editor-code {
+    transition: none;
+  }
+}

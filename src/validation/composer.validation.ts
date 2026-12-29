@@ -8,6 +8,12 @@ import {
   createPostSchema,
 } from "./post.validation";
 
+import { mergeContentTags } from "@/lib/hashtags";
+
+import {
+  VALIDATION_LIMITS,
+} from "./common.validation";
+
 const doubtSchema = createQuestionSchema
   .pick({
     title: true,
@@ -44,12 +50,40 @@ const suggestionSchema = z
   })
   .strict();
 
-export const composerSchema =
-  z.discriminatedUnion("contentType", [
+export const composerSchema = z
+  .discriminatedUnion("contentType", [
     doubtSchema,
     discussionSchema,
     suggestionSchema,
-  ]);
+  ])
+  .superRefine((input, context) => {
+    const tags = mergeContentTags(
+      input.tags,
+      input.descriptionDocument,
+    );
+
+    if (
+      tags.length >
+      VALIDATION_LIMITS.questionTags
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["tags"],
+        message: `Use at most ${VALIDATION_LIMITS.questionTags} tags.`,
+      });
+    }
+
+    if (
+      input.contentType === "doubt" &&
+      tags.length === 0
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["tags"],
+        message: "At least one tag is required.",
+      });
+    }
+  });
 
 export type ComposerInput = z.infer<
   typeof composerSchema

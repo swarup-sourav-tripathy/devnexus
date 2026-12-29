@@ -73,7 +73,10 @@ export default function GithubOAuthButton() {
       disabled={loading}
       onClick={handleGithubSignIn}
       aria-busy={loading}
-      className="h-11 w-full gap-3 rounded-lg"
+      className="h-12 w-full gap-3 rounded-xl
+        bg-background font-medium
+        transition-colors hover:border-primary/40
+        motion-safe:active:scale-[0.98]"
     >
       {loading ? (
         <Loader2 className="h-5 w-5 animate-spin" />

@@ -113,3 +113,16 @@
     @apply bg-primary/20 text-foreground;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  html:has([data-devnexus-landing]) {
+    scroll-behavior: smooth;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-landing-reveal] {
+    transform: none !important;
+    opacity: 1 !important;
+  }
+}

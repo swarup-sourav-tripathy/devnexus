@@ -31,7 +31,6 @@ export const createQuestionSchema = z
 
     tags: tagsSchema(
       VALIDATION_LIMITS.questionTags,
-      1,
     ),
 
     imageIds: uniqueIdsSchema(10).optional(),

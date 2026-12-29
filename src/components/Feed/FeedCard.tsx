@@ -44,10 +44,16 @@ import {
 import { useToast } from "@/components/ui/use-toast";
 import { useAuth } from "@/providers/auth-provider";
 import { ApiError } from "@/lib/api-client";
+import { animateReaction } from "@/lib/reaction-animation";
+import { buildHashtagPreview } from "@/lib/hashtags";
 
 import TagComponent from "@/components/Utils/TagComponent";
 import ShareBtn from "@/components/Utils/ShareBtn";
 import RichTextViewer from "@/components/Text-Editor/RichTextViewer";
+import HashtagText from
+  "@/components/Text-Editor/HashtagText";
+import RelativeTime from
+  "@/components/Utils/RelativeTime";
 
 import { getInitials } from "@/helper/getInitials";
 import { cn } from "@/lib/utils";
@@ -86,6 +92,11 @@ export default function FeedCard({
   const [shareUrl, setShareUrl] = useState("");
 
   const data = item.data;
+  const acceptedAnswerId =
+    item.targetType === "question"
+      ? item.data.acceptedAnswerId
+      : null;
+
   const isOwnContent =
     Boolean(user && user.id === data.authorId);
 
@@ -204,11 +215,21 @@ export default function FeedCard({
   }
 
   return (
-    <Card className="overflow-hidden shadow-sm">
+    <Card
+      className={cn(
+        "overflow-hidden rounded-xl",
+        "border bg-card",
+
+        isDetail
+          ? "shadow-sm"
+          : "transition-colors duration-200 hover:border-primary/25",
+      )}
+    >
       <CardContent
         className={cn(
-          "space-y-4 p-4 sm:p-5",
-          isDetail && "space-y-6 sm:p-8",
+          isDetail
+            ? "space-y-6 p-4 sm:p-8"
+            : "space-y-3 p-4 sm:p-5",
         )}
       >
         {item.repost && (
@@ -258,35 +279,52 @@ export default function FeedCard({
                 {item.author.displayName}
               </p>
 
-              <p className="truncate text-xs
-                text-muted-foreground">
-                @{item.author.username}
-              </p>
-
-              <time
-                dateTime={data.createdAt}
-                className="text-xs text-muted-foreground"
+              <div
+                className="
+                  flex flex-wrap items-center
+                  gap-x-1.5 gap-y-0.5
+                  text-xs text-muted-foreground
+                "
               >
-                {new Date(data.createdAt)
-                  .toLocaleDateString(undefined, {
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                  })}
-              </time>
+                <span className="min-w-0 truncate">
+                  @{item.author.username}
+                </span>
+
+                <span aria-hidden="true">·</span>
+
+                <RelativeTime
+                  date={data.createdAt}
+                  className="shrink-0"
+                />
+              </div>
             </div>
           </Link>
 
           <div className="flex shrink-0 items-center gap-1">
-            <span
-              className={cn(
-                "shrink-0 rounded-md px-2.5 py-1",
-                "text-xs font-medium",
-                categoryStyles[item.contentType],
-              )}
-            >
-              {contentLabels[item.contentType]}
-            </span>
+            {acceptedAnswerId ? (
+              <Link
+                href={`${href}?answer=${acceptedAnswerId}#answer-${acceptedAnswerId}`}
+                aria-label="Solved doubt, view accepted answer"
+                className="inline-flex shrink-0 items-center gap-1.5
+                  rounded-md bg-emerald-500/10 px-2.5 py-1
+                  text-xs font-medium text-emerald-700
+                  transition-colors hover:bg-emerald-500/20
+                  dark:text-emerald-400"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Solved doubt
+              </Link>
+            ) : (
+              <span
+                className={cn(
+                  "shrink-0 rounded-md px-2.5 py-1",
+                  "text-xs font-medium",
+                  categoryStyles[item.contentType],
+                )}
+              >
+                {contentLabels[item.contentType]}
+              </span>
+            )}
 
             {isOwnContent && (
               <ContentActions
@@ -321,12 +359,23 @@ export default function FeedCard({
             <RichTextViewer
               document={document}
               text={body}
+              linkHashtags
+              className="devnexus-reading"
             />
           ) : (
-            <p className="line-clamp-4 whitespace-pre-wrap
-              break-words text-sm leading-relaxed
-              text-muted-foreground">
-              {body}
+            <p
+              className="
+                line-clamp-3 whitespace-pre-wrap
+                break-words text-sm leading-relaxed
+                text-muted-foreground
+              "
+            >
+              <HashtagText
+                parts={
+                  data.hashtagPreview ??
+                  buildHashtagPreview(document, body)
+                }
+              />
             </p>
           )}
 
@@ -339,7 +388,8 @@ export default function FeedCard({
         >
             <span className="flex items-center gap-1.5">
               <Eye className="h-4 w-4" />
-              {data.views.toLocaleString()} views
+              {data.views.toLocaleString()}{" "}
+              {data.views === 1 ? "view" : "views"}
             </span>
 
             {item.targetType === "question" && (
@@ -351,18 +401,12 @@ export default function FeedCard({
                 >
                   <MessageSquare className="h-4 w-4" />
 
-                  {item.data.answerCount} answers
+                  {item.data.answerCount}{" "}
+                  {item.data.answerCount === 1
+                    ? "answer"
+                    : "answers"}
                 </Link>
 
-                {item.data.acceptedAnswerId && (
-                  <span
-                    className="flex items-center gap-1.5
-                      text-emerald-600 dark:text-emerald-400"
-                  >
-                    <CheckCircle2 className="h-4 w-4" />
-                    Solved
-                  </span>
-                )}
               </>
             )}
         </div>
@@ -379,14 +423,29 @@ export default function FeedCard({
                   disabled={pending}
                   aria-label="Upvote doubt"
                   aria-pressed={item.data.viewerVote === 1}
-                  onClick={() => handleVote(1)}
+                  onClick={(event) => {
+                    if (!pending && !isOwnContent) {
+                      animateReaction(
+                        event.currentTarget,
+                        "upvote",
+                      );
+                    }
+
+                    handleVote(1);
+                  }}
                   className={cn(
-                    "h-9 w-9",
-                    item.data.viewerVote === 1 &&
-                      "bg-primary/10 text-primary",
+                    "h-9 w-9 transition-colors disabled:opacity-100",
+                    item.data.viewerVote === 1
+                      ? "text-foreground hover:text-foreground"
+                      : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  <ArrowBigUp className="h-5 w-5" />
+                  <ArrowBigUp
+                    className={cn(
+                      "h-5 w-5",
+                      item.data.viewerVote === 1 && "fill-current",
+                    )}
+                  />
                 </Button>
 
                 <span
@@ -404,14 +463,29 @@ export default function FeedCard({
                   disabled={pending}
                   aria-label="Downvote doubt"
                   aria-pressed={item.data.viewerVote === -1}
-                  onClick={() => handleVote(-1)}
+                  onClick={(event) => {
+                    if (!pending && !isOwnContent) {
+                      animateReaction(
+                        event.currentTarget,
+                        "downvote",
+                      );
+                    }
+
+                    handleVote(-1);
+                  }}
                   className={cn(
-                    "h-9 w-9",
-                    item.data.viewerVote === -1 &&
-                      "bg-destructive/10 text-destructive",
+                    "h-9 w-9 transition-colors disabled:opacity-100",
+                    item.data.viewerVote === -1
+                      ? "text-foreground hover:text-foreground"
+                      : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  <ArrowBigDown className="h-5 w-5" />
+                  <ArrowBigDown
+                    className={cn(
+                      "h-5 w-5",
+                      item.data.viewerVote === -1 && "fill-current",
+                    )}
+                  />
                 </Button>
               </div>
             ) : (
@@ -422,11 +496,21 @@ export default function FeedCard({
                 disabled={pending}
                 aria-label="Like post"
                 aria-pressed={item.data.liked}
-                onClick={handleLike}
+                onClick={(event) => {
+                  if (!pending && !isOwnContent) {
+                    animateReaction(
+                      event.currentTarget,
+                      "like",
+                    );
+                  }
+
+                  handleLike();
+                }}
                 className={cn(
-                  "gap-2",
-                  item.data.liked &&
-                    "text-rose-500 hover:text-rose-500",
+                  "gap-2 transition-colors disabled:opacity-100",
+                  item.data.liked
+                    ? "text-rose-500 hover:text-rose-500"
+                    : "text-muted-foreground hover:text-rose-500",
                 )}
               >
                 <Heart
@@ -436,7 +520,9 @@ export default function FeedCard({
                   )}
                 />
 
-                {item.data.likeCount}
+                <span className="tabular-nums">
+                  {item.data.likeCount}
+                </span>
               </Button>
             )}
 
@@ -465,16 +551,28 @@ export default function FeedCard({
                 data.reposted ? "Remove repost" : "Repost"
               }
               aria-pressed={data.reposted}
-              onClick={handleRepost}
+              onClick={(event) => {
+                if (!pending) {
+                  animateReaction(
+                    event.currentTarget,
+                    "repost",
+                  );
+                }
+
+                handleRepost();
+              }}
               className={cn(
-                "gap-2",
-                data.reposted &&
-                  "text-emerald-600 dark:text-emerald-400",
+                "gap-2 transition-colors disabled:opacity-100",
+                data.reposted
+                  ? "text-emerald-600 hover:text-emerald-600 dark:text-emerald-400 dark:hover:text-emerald-400"
+                  : "text-muted-foreground hover:text-emerald-500",
               )}
             >
               <Repeat2 className="h-5 w-5" />
 
-              {data.repostCount}
+              <span className="tabular-nums">
+                {data.repostCount}
+              </span>
             </Button>
           </div>
 
@@ -484,15 +582,27 @@ export default function FeedCard({
               variant="ghost"
               size="icon"
               disabled={pending}
-              onClick={handleBookmark}
               aria-label={
                 data.bookmarked
                   ? "Remove bookmark"
                   : "Bookmark"
               }
               aria-pressed={data.bookmarked}
+              onClick={(event) => {
+                if (!pending) {
+                  animateReaction(
+                    event.currentTarget,
+                    "bookmark",
+                  );
+                }
+
+                handleBookmark();
+              }}
               className={cn(
-                data.bookmarked && "text-primary",
+                "transition-colors disabled:opacity-100",
+                data.bookmarked
+                  ? "text-primary hover:text-primary"
+                  : "text-muted-foreground hover:text-primary",
               )}
             >
               <Bookmark

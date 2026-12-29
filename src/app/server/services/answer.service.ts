@@ -128,8 +128,8 @@ function answerSelection(viewerId: string) {
     commentCount: sql<number>`
       (
         SELECT COUNT(*)::int
-        FROM ${comments}
-        WHERE ${comments.answerId} = ${answers.id}
+        FROM ${comments} AS c
+        WHERE c.answer_id = "answers"."id"
       )
     `,
     createdAt: sql<string>`

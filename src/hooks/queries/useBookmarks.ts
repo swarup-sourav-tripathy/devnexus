@@ -1,6 +1,8 @@
 "use client";
 
-import { useInfiniteQuery } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+} from "@tanstack/react-query";
 
 import {
   useApiQuery,
@@ -19,22 +21,30 @@ export type BookmarkContentType = NonNullable<
   BookmarkFilters["contentType"]
 >;
 
+type BookmarkSearchOptions = Pick<
+  BookmarkFilters,
+  "q" | "sort"
+>;
+
 export const useBookmarks = (
   filters: BookmarkFilters = {},
 ) =>
   useApiQuery(
     ["bookmarks", filters],
-
-    (signal) =>
-      getBookmarks(filters, signal),
+    (signal) => getBookmarks(filters, signal),
   );
 
 export function useInfiniteBookmarks(
   contentType: BookmarkContentType = "all",
   limit = 20,
+  filters: BookmarkSearchOptions = {},
 ) {
   const { user, isReady, scope } =
     useAccountScope();
+
+  const q = filters.q?.trim() || undefined;
+
+  const sort = filters.sort ?? "newest";
 
   return useInfiniteQuery({
     queryKey: [
@@ -43,6 +53,8 @@ export function useInfiniteBookmarks(
       "infinite",
       contentType,
       limit,
+      q,
+      sort,
     ],
 
     initialPageParam:
@@ -54,6 +66,8 @@ export function useInfiniteBookmarks(
           contentType,
           cursor: pageParam,
           limit,
+          q,
+          sort,
         },
         signal,
       ),

@@ -3,13 +3,12 @@
 import Link from "next/link";
 
 import {
-  BookmarkMinus,
+  Bookmark as BookmarkIcon,
   Loader2,
 } from "lucide-react";
 
-import {
-  useBookmark,
-} from "@/hooks/mutations/useBookmark";
+import { useBookmark } from
+  "@/hooks/mutations/useBookmark";
 
 import { Button } from "@/components/ui/button";
 
@@ -59,14 +58,14 @@ export default function BookmarkCard({
       : `/posts/${bookmark.targetId}`;
 
   async function removeBookmark() {
-    if (mutation.isPending) {
-      return;
-    }
+    if (mutation.isPending) return;
 
     try {
       await mutation.mutateAsync({
         targetType: bookmark.targetType,
+
         targetId: bookmark.targetId,
+
         bookmarked: false,
       });
 
@@ -90,113 +89,124 @@ export default function BookmarkCard({
   }
 
   return (
-    <Card className="transition-shadow hover:shadow-md">
-      <CardContent className="space-y-4 p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-3">
-          <Link
-            href={`/users/${bookmark.authorId}`}
-            className="flex min-w-0 items-center gap-3"
+    <Card
+      className="group overflow-hidden
+        rounded-xl transition-colors
+        hover:border-primary/30"
+    >
+      <CardContent className="space-y-3 p-4 sm:p-5">
+        <div
+          className="flex items-center
+            justify-between gap-2"
+        >
+          <span
+            className={cn(
+              "rounded-md px-2.5 py-1",
+              "text-xs font-medium",
+
+              categoryStyles[
+                bookmark.contentType
+              ],
+            )}
           >
-            <ProfileAvatar
-              profile={bookmark.author}
-              className="h-9 w-9"
-            />
+            {labels[bookmark.contentType]}
+          </span>
 
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium hover:text-primary">
-                {bookmark.author.displayName}
-              </p>
+          <Button
+            type="button"
 
-              <p className="truncate text-xs text-muted-foreground">
-                @{bookmark.author.username}
-              </p>
-            </div>
-          </Link>
+            size="icon"
 
-          <div className="flex shrink-0 items-center gap-2">
-            <span
-              className={cn(
-                "rounded-md px-2.5 py-1",
-                "text-xs font-medium",
+            variant="ghost"
 
-                categoryStyles[
-                  bookmark.contentType
-                ],
-              )}
-            >
-              {labels[bookmark.contentType]}
-            </span>
+            disabled={mutation.isPending}
 
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              disabled={mutation.isPending}
-              aria-label="Remove bookmark"
-              title="Remove bookmark"
-              className="hover:text-destructive"
-              onClick={() =>
-                void removeBookmark()
-              }
-            >
-              {mutation.isPending ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
-              ) : (
-                <BookmarkMinus className="h-5 w-5" />
-              )}
-            </Button>
-          </div>
+            aria-label="Remove bookmark"
+
+            title="Remove bookmark"
+
+            className="h-9 w-9 text-primary
+              transition-colors
+              hover:text-destructive
+              disabled:opacity-100
+              motion-safe:active:scale-90"
+
+            onClick={() => void removeBookmark()}
+          >
+            {mutation.isPending ? (
+              <Loader2 className="h-5 w-5 animate-spin" />
+            ) : (
+              <BookmarkIcon className="h-5 w-5 fill-current" />
+            )}
+          </Button>
         </div>
 
         <div className="space-y-2">
           <Link
             href={href}
-            className="
-              block break-words text-lg
-              font-semibold leading-snug
-              hover:text-primary
-            "
+            className="block break-words
+              text-base font-semibold
+              leading-snug transition-colors
+              hover:text-primary sm:text-lg"
           >
             {bookmark.title}
           </Link>
 
           {bookmark.excerpt && (
             <p
-              className="
-                line-clamp-3 whitespace-pre-wrap
-                break-words text-sm leading-relaxed
-                text-muted-foreground
-              "
+              className="line-clamp-2
+                whitespace-pre-wrap break-words
+                text-sm leading-relaxed
+                text-muted-foreground"
             >
               {bookmark.excerpt}
+
               {bookmark.excerpt.length >= 240
-                ? "…"
+                ? "..."
                 : ""}
             </p>
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t pt-3">
+        <div
+          className="flex flex-wrap items-center
+            justify-between gap-x-4 gap-y-3
+            border-t pt-3"
+        >
+          <Link
+            href={`/users/${bookmark.authorId}`}
+
+            className="flex min-w-0 items-center gap-2
+              transition-colors hover:text-primary"
+          >
+            <ProfileAvatar
+              profile={bookmark.author}
+              className="h-7 w-7"
+            />
+
+            <span
+              className="max-w-[180px]
+                truncate text-xs font-medium"
+            >
+              {bookmark.author.displayName}
+            </span>
+          </Link>
+
           <time
             dateTime={bookmark.createdAt}
+
             className="text-xs text-muted-foreground"
           >
             Saved{" "}
             {new Date(
               bookmark.createdAt,
-            ).toLocaleDateString(undefined, {
+            ).toLocaleDateString("en-GB", {
               day: "numeric",
               month: "short",
               year: "numeric",
+              timeZone: "UTC",
             })}
           </time>
-
-          <Link
-            href={href}
-            className="text-sm font-medium text-primary hover:underline"
-          >
-            View content
-          </Link>
         </div>
       </CardContent>
     </Card>

@@ -43,6 +43,13 @@
       "when": 1798467468472,
       "tag": "0005_comment_voting_and_dual_pins",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798576455938,
+      "tag": "0006_content_tag_sources",
+      "breakpoints": true
     }
   ]
 }

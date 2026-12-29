@@ -36,9 +36,9 @@ type ContentQuery =
 
 function DetailSkeleton() {
   return (
-    <Card>
+    <Card className="mx-auto w-full max-w-4xl">
       <CardContent
-        className="animate-pulse space-y-6 p-6 sm:p-8"
+        className="motion-safe:animate-pulse space-y-6 p-5 sm:p-8"
         aria-label="Loading content"
         aria-busy="true"
       >
@@ -73,7 +73,7 @@ function DetailError({
   onRetry?: () => void;
 }) {
   return (
-    <Card>
+    <Card className="mx-auto w-full max-w-4xl">
       <CardContent
         className="flex flex-col items-center
           gap-4 p-10 text-center"

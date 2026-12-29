@@ -32,6 +32,7 @@ export const useDeleteAnswer = () =>
       "feed",
       "profiles",
       "search",
+      "analytics",
     ],
   );
 
@@ -44,6 +45,7 @@ export const useAcceptAnswer = () =>
       "feed",
       "search",
       "bookmarks",
+      "analytics",
     ],
   );
 

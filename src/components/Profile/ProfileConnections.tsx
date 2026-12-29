@@ -10,6 +10,10 @@ import {
 import { useProfile } from "@/hooks/queries/useProfile";
 
 import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+} from "@/components/ui/card";
 
 import ProfileAvatar from "./ProfileAvatar";
 import DeveloperList from "./DeveloperList";
@@ -59,10 +63,10 @@ export default function ProfileConnections({
   const profile = query.data;
 
   return (
-    <section className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6">
+    <section className="mx-auto w-full max-w-5xl space-y-5 px-4 py-6 sm:px-6">
       <Button
         variant="ghost"
-        className="-ml-2 gap-2"
+        className="-ml-2 gap-2 text-muted-foreground"
         asChild
       >
         <Link href={href}>
@@ -71,66 +75,72 @@ export default function ProfileConnections({
         </Link>
       </Button>
 
-      <Link
-        href={href}
-        className="flex items-center gap-4"
-      >
-        <ProfileAvatar
-          profile={profile}
-          className="h-16 w-16"
-        />
+      <Card>
+        <CardContent className="space-y-5 p-5 sm:p-6">
+          <Link
+            href={href}
+            className="group flex min-w-0 items-center gap-4"
+          >
+            <ProfileAvatar
+              profile={profile}
+              className="h-16 w-16 shrink-0"
+            />
 
-        <div className="min-w-0">
-          <h1 className="truncate text-xl font-semibold">
-            {profile.displayName}
-          </h1>
+            <div className="min-w-0">
+              <h1 className="truncate text-xl font-semibold group-hover:text-primary">
+                {profile.displayName}
+              </h1>
 
-          <p className="truncate text-sm text-muted-foreground">
-            @{profile.username}
-          </p>
-        </div>
-      </Link>
-
-      <nav
-        aria-label="Profile connections"
-        className="grid grid-cols-2 gap-2 rounded-lg bg-muted p-1"
-      >
-        <Button
-          variant={
-            kind === "followers"
-              ? "secondary"
-              : "ghost"
-          }
-          aria-current={
-            kind === "followers"
-              ? "page"
-              : undefined
-          }
-          asChild
-        >
-          <Link href={`${href}/followers`}>
-            Followers ({profile.followerCount})
+              <p className="truncate text-sm text-muted-foreground">
+                @{profile.username}
+              </p>
+            </div>
           </Link>
-        </Button>
 
-        <Button
-          variant={
-            kind === "following"
-              ? "secondary"
-              : "ghost"
-          }
-          aria-current={
-            kind === "following"
-              ? "page"
-              : undefined
-          }
-          asChild
-        >
-          <Link href={`${href}/following`}>
-            Following ({profile.followingCount})
-          </Link>
-        </Button>
-      </nav>
+          <nav
+            aria-label="Profile connections"
+            className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1"
+          >
+            <Button
+              variant={
+                kind === "followers"
+                  ? "default"
+                  : "ghost"
+              }
+              className="h-auto min-h-10 whitespace-normal px-2 text-xs sm:text-sm"
+              aria-current={
+                kind === "followers"
+                  ? "page"
+                  : undefined
+              }
+              asChild
+            >
+              <Link href={`${href}/followers`}>
+                Followers ({profile.followerCount.toLocaleString()})
+              </Link>
+            </Button>
+
+            <Button
+              variant={
+                kind === "following"
+                  ? "default"
+                  : "ghost"
+              }
+              className="h-auto min-h-10 whitespace-normal px-2 text-xs sm:text-sm"
+              aria-current={
+                kind === "following"
+                  ? "page"
+                  : undefined
+              }
+              asChild
+            >
+              <Link href={`${href}/following`}>
+                Following ({profile.followingCount.toLocaleString()})
+              </Link>
+            </Button>
+          </nav>
+        </CardContent>
+      </Card>
 
       <DeveloperList
         source={{

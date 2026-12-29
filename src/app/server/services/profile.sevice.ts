@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import {
   and,
+  or,
   asc,
   eq,
   gt,
@@ -57,13 +58,15 @@ function profileSelection(viewerId: string) {
     twitterUrl: profiles.twitterUrl,
 
     tags: sql<string[]>`
-      ARRAY(
-        SELECT ${tags.name}
-        FROM ${profileTags}
-        INNER JOIN ${tags}
-          ON ${profileTags.tagId} = ${tags.id}
-        WHERE ${profileTags.userId} = ${profiles.id}
-        ORDER BY ${tags.name}
+      COALESCE(
+        (
+          SELECT jsonb_agg(t.name ORDER BY t.name)
+          FROM ${profileTags} AS pt
+          INNER JOIN ${tags} AS t
+            ON pt.tag_id = t.id
+          WHERE pt.user_id = "profiles"."id"
+        ),
+        '[]'::jsonb
       )
     `,
 
@@ -229,10 +232,12 @@ export async function listProfiles(
     );
   }
 
+  const searchCondition = or(...conditions);
+
   return queryProfiles(
     viewerId,
     filters,
-    conditions,
+    searchCondition ? [searchCondition] : [],
   );
 }
 

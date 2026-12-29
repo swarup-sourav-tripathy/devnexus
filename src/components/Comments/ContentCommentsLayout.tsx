@@ -12,17 +12,24 @@ import {
 } from "next/navigation";
 
 import {
+  AnimatePresence,
+  motion,
+  useReducedMotion,
+} from "framer-motion";
+
+import {
   Loader2,
+  MessageCircle,
   X,
 } from "lucide-react";
 
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 
 import { Button } from "@/components/ui/button";
 
@@ -31,7 +38,6 @@ import {
 } from "@/hooks/queries/useAnswer";
 
 import { idSchema } from "@/validation/common.validation";
-
 import { cn } from "@/lib/utils";
 
 import type {
@@ -42,39 +48,45 @@ import type {
 
 import CommentThread from "./CommentThread";
 
-const desktopQuery =
-  "(min-width: 1280px)";
+type Viewport =
+  | "desktop"
+  | "tablet"
+  | "mobile"
+  | null;
 
-function subscribe(
-  callback: () => void,
-) {
-  const media = window.matchMedia(
-    desktopQuery,
-  );
+const desktopQuery = "(min-width: 1280px)";
+const tabletQuery = "(min-width: 640px)";
 
-  media.addEventListener(
-    "change",
-    callback,
-  );
+function subscribe(callback: () => void) {
+  const desktop = window.matchMedia(desktopQuery);
+  const tablet = window.matchMedia(tabletQuery);
+
+  desktop.addEventListener("change", callback);
+  tablet.addEventListener("change", callback);
 
   return () => {
-    media.removeEventListener(
-      "change",
-      callback,
-    );
+    desktop.removeEventListener("change", callback);
+    tablet.removeEventListener("change", callback);
   };
 }
 
-function useDesktop() {
-  return useSyncExternalStore(
+function getViewport(): Viewport {
+  if (window.matchMedia(desktopQuery).matches) {
+    return "desktop";
+  }
+
+  if (window.matchMedia(tabletQuery).matches) {
+    return "tablet";
+  }
+
+  return "mobile";
+}
+
+function useViewport() {
+  return useSyncExternalStore<Viewport>(
     subscribe,
-
-    () =>
-      window.matchMedia(
-        desktopQuery,
-      ).matches,
-
-    () => false,
+    getViewport,
+    () => null,
   );
 }
 
@@ -92,12 +104,13 @@ export default function ContentCommentsLayout({
   children: ReactNode;
 }) {
   const router = useRouter();
-
   const pathname = usePathname();
-
   const searchParams = useSearchParams();
 
-  const desktop = useDesktop();
+  const viewport = useViewport();
+  const reducedMotion = useReducedMotion();
+
+  const desktop = viewport === "desktop";
 
   const targetType =
     content.contentType === "doubt"
@@ -106,25 +119,21 @@ export default function ContentCommentsLayout({
 
   const mode = searchParams.get("comments");
 
-  const primaryOpen =
-    mode === targetType;
+  const primaryOpen = mode === targetType;
 
   const answerOpen =
     targetType === "question" &&
     mode === "answer";
 
-  const open =
-    primaryOpen || answerOpen;
+  const open = primaryOpen || answerOpen;
 
-  const parsedAnswerId =
-    idSchema.safeParse(
-      searchParams.get("answer"),
-    );
+  const parsedAnswerId = idSchema.safeParse(
+    searchParams.get("answer"),
+  );
 
-  const answerId =
-    parsedAnswerId.success
-      ? parsedAnswerId.data
-      : "";
+  const answerId = parsedAnswerId.success
+    ? parsedAnswerId.data.toLowerCase()
+    : "";
 
   const answerQuery = useAnswerById(
     answerId,
@@ -139,9 +148,7 @@ export default function ContentCommentsLayout({
         targetType,
         targetId: content.id,
       },
-
       ownerId: content.authorId,
-
       count: content.commentCount,
     };
   }
@@ -155,9 +162,7 @@ export default function ContentCommentsLayout({
         targetType: "answer",
         targetId: answerQuery.data.id,
       },
-
       ownerId: answerQuery.data.authorId,
-
       count: answerQuery.data.commentCount,
     };
   }
@@ -185,6 +190,12 @@ export default function ContentCommentsLayout({
     ? `Comments (${thread.count})`
     : "Comments";
 
+  const description = answerOpen
+    ? "Answer discussion"
+    : targetType === "question"
+      ? "Question discussion"
+      : "Post discussion";
+
   const panelBody = thread ? (
     <CommentThread
       key={`${thread.target.targetType}:${thread.target.targetId}`}
@@ -195,7 +206,10 @@ export default function ContentCommentsLayout({
     answerId &&
     answerQuery.isPending ? (
     <div className="flex flex-1 items-center justify-center">
-      <Loader2 className="h-5 w-5 animate-spin" />
+      <Loader2
+        aria-label="Loading comments"
+        className="h-5 w-5 animate-spin"
+      />
     </div>
   ) : (
     <div className="space-y-3 p-6 text-center">
@@ -206,9 +220,7 @@ export default function ContentCommentsLayout({
       {answerQuery.isError && answerId && (
         <Button
           variant="outline"
-          onClick={() =>
-            void answerQuery.refetch()
-          }
+          onClick={() => void answerQuery.refetch()}
         >
           Try again
         </Button>
@@ -219,44 +231,82 @@ export default function ContentCommentsLayout({
   return (
     <div
       className={cn(
-        "mx-auto w-full",
+        "mx-auto w-full max-w-[84rem]",
 
-        open && desktop
-          ? "grid max-w-[84rem] grid-cols-[minmax(0,1fr)_360px] gap-5"
-          : "max-w-4xl",
+        desktop &&
+          "grid items-start",
+
+        desktop &&
+          "motion-safe:transition-[grid-template-columns,gap] motion-safe:duration-300 motion-safe:ease-out",
+
+        desktop &&
+          (open
+            ? "grid-cols-[minmax(0,1fr)_360px] gap-5"
+            : "grid-cols-[minmax(0,1fr)_0px] gap-0"),
       )}
     >
-      <div className="min-w-0 space-y-5">
+      <div className="mx-auto w-full min-w-0 max-w-4xl space-y-5">
         {children}
       </div>
 
-      {open && desktop && (
-        <aside
-          aria-label="Comment panel"
-          className="sticky top-20 flex h-[calc(100dvh-6rem)] min-h-0 flex-col self-start overflow-hidden rounded-xl border bg-card"
-        >
-          <header className="flex shrink-0 items-center justify-between border-b px-4 py-3">
-            <h2 className="font-semibold">
-              {title}
-            </h2>
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label="Close comments"
-              onClick={closePanel}
+      <AnimatePresence initial={false}>
+        {open && desktop && (
+          <motion.aside
+            key="desktop-comments"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{
+              duration: reducedMotion ? 0 : 0.22,
+            }}
+            aria-label="Comment panel"
+            className="sticky top-20 min-w-0 self-start overflow-hidden rounded-xl"
+          >
+            <div
+              className="flex h-[calc(100dvh-6rem)]
+                w-[360px] min-h-0 flex-col
+                overflow-hidden rounded-xl border
+                bg-card shadow-sm"
             >
-              <X className="h-4 w-4" />
-            </Button>
-          </header>
+              <header
+                className="flex shrink-0 items-center
+                  justify-between gap-2 border-b
+                  px-4 py-3"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <MessageCircle className="h-4 w-4 text-primary" />
 
-          {panelBody}
-        </aside>
-      )}
+                    <h2 className="font-semibold">
+                      {title}
+                    </h2>
+                  </div>
 
-      {open && !desktop && (
-        <Dialog
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {description}
+                  </p>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Close comments"
+                  onClick={closePanel}
+                  className="h-8 w-8 shrink-0"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </header>
+
+              {panelBody}
+            </div>
+          </motion.aside>
+        )}
+      </AnimatePresence>
+
+      {viewport !== null && !desktop && (
+        <Sheet
           open={open}
           onOpenChange={(value) => {
             if (!value) {
@@ -264,36 +314,32 @@ export default function ContentCommentsLayout({
             }
           }}
         >
-          <DialogContent
-            className="
-              bottom-0 left-0 top-auto
-              flex h-[85dvh] w-full
-              max-w-none translate-x-0
-              translate-y-0 flex-col
-              gap-0 overflow-hidden
-              rounded-t-xl p-0
+          <SheetContent
+            side={
+              viewport === "mobile"
+                ? "bottom"
+                : "right"
+            }
+            className={cn(
+              "flex min-h-0 flex-col gap-0 overflow-hidden p-0",
+              "motion-reduce:!animate-none motion-reduce:!duration-0",
 
-              sm:bottom-0 sm:left-auto
-              sm:right-0 sm:top-0
-              sm:h-dvh sm:w-[420px]
-              sm:max-w-[420px]
-              sm:rounded-none
-            "
+              viewport === "mobile"
+                ? "h-[85dvh] max-h-[90dvh] rounded-t-2xl"
+                : "h-dvh w-[420px] max-w-full sm:max-w-[420px]",
+            )}
           >
-            <DialogHeader className="shrink-0 border-b p-4 pr-12 text-left">
-              <DialogTitle>
-                {title}
-              </DialogTitle>
+            <SheetHeader className="shrink-0 border-b p-4 pr-12 text-left">
+              <SheetTitle>{title}</SheetTitle>
 
-              <DialogDescription className="sr-only">
-                Read comments and participate
-                in the conversation.
-              </DialogDescription>
-            </DialogHeader>
+              <SheetDescription>
+                {description}
+              </SheetDescription>
+            </SheetHeader>
 
-            {panelBody}
-          </DialogContent>
-        </Dialog>
+            {open && panelBody}
+          </SheetContent>
+        </Sheet>
       )}
     </div>
   );

@@ -68,9 +68,15 @@ export function isSafeLink(value: string): boolean {
   }
 }
 
-export function createDocumentExtensions() {
+export function createDocumentExtensions({
+  codeBlock = true,
+}: {
+  codeBlock?: boolean;
+} = {}) {
   return [
     StarterKit.configure({
+      codeBlock: codeBlock ? {} : false,
+
       heading: {
         levels: [1, 2, 3],
       },

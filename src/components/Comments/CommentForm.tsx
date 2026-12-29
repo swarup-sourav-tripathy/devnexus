@@ -6,6 +6,8 @@ import {
   type FormEvent,
 } from "react";
 
+import { Loader2, Send } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -93,10 +95,12 @@ export default function CommentForm({
         value={content}
         placeholder={placeholder}
         aria-label={placeholder}
+        aria-invalid={Boolean(error)}
         maxLength={maxLength}
         disabled={pending}
         rows={3}
-        className="min-h-20 resize-y text-sm"
+        className="min-h-20 resize-y rounded-lg bg-background text-sm
+          focus-visible:ring-1"
         onChange={(event) => {
           setContent(event.target.value);
           setError(null);
@@ -130,14 +134,20 @@ export default function CommentForm({
           <Button
             type="submit"
             size="sm"
+            className="gap-2"
             disabled={
               pending ||
-              !content.trim()
+              !content.trim() ||
+              content.length > maxLength
             }
           >
-            {pending
-              ? "Saving..."
-              : submitLabel}
+            {pending ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Send className="h-3.5 w-3.5" />
+            )}
+
+            {pending ? "Saving..." : submitLabel}
           </Button>
         </div>
       </div>

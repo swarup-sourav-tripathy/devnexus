@@ -14,6 +14,7 @@ import {
 import { useSearch } from "@/hooks/queries/useSearch";
 
 import { Badge } from "@/components/ui/badge";
+import TagComponent from "@/components/Utils/TagComponent";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -72,13 +73,7 @@ function SearchResultCard({
           {result.excerpt}
         </p>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {result.tags.map((tag) => (
-            <Badge key={tag} variant="outline">
-              {tag}
-            </Badge>
-          ))}
-        </div>
+        <TagComponent tags={result.tags} />
 
         <Link
           href={href}

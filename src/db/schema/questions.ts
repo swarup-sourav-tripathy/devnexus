@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   check,
+  boolean,
   index,
   integer,
   jsonb,
@@ -61,6 +62,9 @@ export const questions = pgTable(
 export const questionTags = pgTable(
   "question_tags",
   {
+    manual: boolean("manual")
+      .default(true)
+      .notNull(),
     questionId: uuid("question_id")
       .notNull()
       .references(() => questions.id, { onDelete: "cascade" }),

@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   and,
+  asc,
   desc,
   eq,
   isNotNull,
@@ -134,6 +135,8 @@ function encodeBookmarkCursor(
     id: bookmark.id,
     createdAt: bookmark.createdAt,
     contentType: filters.contentType ?? "all",
+    q: filters.q,
+    sort: filters.sort ?? "newest",
   };
   return Buffer.from(JSON.stringify(cursor)).toString("base64url");
 }
@@ -144,6 +147,8 @@ export async function listBookmarks(
 ): Promise<Page<Bookmark>> {
   const limit = filters.limit ?? DEFAULT_PAGE_SIZE;
   const contentType = filters.contentType ?? "all";
+  const sort = filters.sort ?? "newest";
+  const q = filters.q;
   const conditions: SQL[] = [eq(bookmarks.userId, userId)];
 
   if (contentType === "doubt") {
@@ -155,15 +160,67 @@ export async function listBookmarks(
       eq(posts.category, contentType),
     );
   }
+  if (q) {
+    conditions.push(
+      sql`
+        (
+          strpos(
+            lower(
+              COALESCE(
+                ${questions.title},
+                ${posts.title},
+                ''
+              )
+            ),
+            lower(${q})
+          ) > 0
+
+          OR
+
+          strpos(
+            lower(
+              COALESCE(
+                ${questions.description},
+                ${posts.content},
+                ''
+              )
+            ),
+            lower(${q})
+          ) > 0
+        )
+      `,
+    );
+  }
   if (filters.cursor) {
     const cursor = decodeBookmarkCursor(filters.cursor);
-    if (cursor.contentType !== contentType) {
-      throw new ApiError(400, "Cursor does not match the current content filter", "INVALID_CURSOR");
+    if (
+      cursor.contentType !== contentType ||
+      cursor.sort !== sort ||
+      cursor.q !== q
+    ) {
+      throw new ApiError(
+        400,
+        "Cursor does not match the current filters",
+        "INVALID_CURSOR",
+      );
     }
-    conditions.push(sql`
-      (${bookmarks.createdAt}, ${bookmarks.id}) <
-      (${cursor.createdAt}::timestamptz, ${cursor.id}::uuid)
-    `);
+    conditions.push(
+      sort === "oldest"
+        ? sql`
+            (${bookmarks.createdAt}, ${bookmarks.id}) >
+            (
+              ${cursor.createdAt}::timestamptz,
+              ${cursor.id}::uuid
+            )
+          `
+        : sql`
+            (${bookmarks.createdAt}, ${bookmarks.id}) <
+            (
+              ${cursor.createdAt}::timestamptz,
+              ${cursor.id}::uuid
+            )
+          `,
+    );
   }
 
   const rows = await db
@@ -184,7 +241,15 @@ export async function listBookmarks(
       ),
     )
     .where(and(...conditions))
-    .orderBy(desc(bookmarks.createdAt), desc(bookmarks.id))
+    .orderBy(
+      sort === "oldest"
+        ? asc(bookmarks.createdAt)
+        : desc(bookmarks.createdAt),
+
+      sort === "oldest"
+        ? asc(bookmarks.id)
+        : desc(bookmarks.id),
+    )
     .limit(limit + 1);
 
   return paginate(rows, limit, (bookmark) => encodeBookmarkCursor(bookmark, filters));

@@ -29,11 +29,26 @@ const bookmarkContentTypeSchema = z.enum([
   "suggestion",
 ]);
 
+const bookmarkSearchSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100);
+
+const bookmarkSortSchema = z.enum([
+  "newest",
+  "oldest",
+]);
+
 export const bookmarkFiltersSchema =
   paginationSchema
     .extend({
       contentType:
         bookmarkContentTypeSchema.optional(),
+
+      q: bookmarkSearchSchema.optional(),
+
+      sort: bookmarkSortSchema.optional(),
     })
     .strict();
 
@@ -44,6 +59,8 @@ export const bookmarkCursorSchema = z
       precision: 6,
     }),
     contentType: bookmarkContentTypeSchema,
+    q: bookmarkSearchSchema.optional(),
+    sort: bookmarkSortSchema.default("newest"),
   })
   .strict();
 

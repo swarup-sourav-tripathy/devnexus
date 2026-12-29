@@ -16,6 +16,7 @@ import {
   handleCommandNavigation,
   type EditorInstance,
 } from "novel";
+import { BubbleMenu } from "@tiptap/react";
 
 import {
   createEmptyDocument,
@@ -96,6 +97,9 @@ export default function TextEditor({
 
   const exceedsLimit = characterCount > maxLength;
 
+  const approachingLimit =
+    characterCount >= maxLength * 0.9;
+
   return (
     <div
       className={cn(
@@ -160,10 +164,12 @@ export default function TextEditor({
         >
           <EditorCommand
             className="
-              z-50 max-h-[320px] w-72
-              overflow-y-auto rounded-lg
-              border bg-popover p-1
-              text-popover-foreground shadow-lg
+              z-50
+              max-h-[min(340px,50vh)]
+              w-72 max-w-[calc(100vw-2rem)]
+              overflow-y-auto rounded-xl
+              border bg-popover p-1.5
+              text-popover-foreground shadow-xl
             "
           >
             <EditorCommandEmpty
@@ -179,14 +185,18 @@ export default function TextEditor({
               {suggestionItems.map((item) => (
                 <EditorCommandItem
                   key={item.title}
-                  value={item.title}
+                  value={[
+                    item.title,
+                    ...(item.searchTerms ?? []),
+                  ].join(" ")}
                   onCommand={(value) => {
                     item.command?.(value);
                   }}
                   className="
                     flex w-full cursor-pointer
-                    items-center gap-3 rounded-md
+                    items-center gap-3 rounded-lg
                     px-2 py-2 text-left
+                    transition-colors
                     hover:bg-accent
                     aria-selected:bg-accent
                   "
@@ -218,6 +228,39 @@ export default function TextEditor({
               ))}
             </EditorCommandList>
           </EditorCommand>
+
+          {editor && !disabled && (
+            <BubbleMenu
+              editor={editor}
+              tippyOptions={{
+                duration: 140,
+                placement: "top",
+                zIndex: 45,
+                appendTo: () => document.body,
+              }}
+              shouldShow={({
+                editor,
+                view,
+                state,
+                from,
+                to,
+              }) =>
+                editor.isEditable &&
+                view.hasFocus() &&
+                !editor.isActive("codeBlock") &&
+                !state.selection.empty &&
+                Boolean(
+                  state.doc.textBetween(from, to).trim(),
+                )
+              }
+            >
+              <EditorToolbar
+                editor={editor}
+                disabled={disabled}
+                floating
+              />
+            </BubbleMenu>
+          )}
         </EditorContent>
       </EditorRoot>
 
@@ -232,9 +275,11 @@ export default function TextEditor({
 
         <span
           className={cn(
-            "tabular-nums",
-            exceedsLimit &&
-              "font-medium text-destructive",
+            "font-medium tabular-nums",
+            approachingLimit &&
+              !exceedsLimit &&
+              "text-amber-600 dark:text-amber-400",
+            exceedsLimit && "text-destructive",
           )}
         >
           {characterCount.toLocaleString()} /{" "}

@@ -12,6 +12,7 @@ import { useSearchParams } from "next/navigation";
 import {
   Loader2,
   MessageSquare,
+  SquarePen,
 } from "lucide-react";
 
 import { useAuth } from "@/providers/auth-provider";
@@ -182,8 +183,8 @@ export default function AnswersSection({
       id="answers"
       className="scroll-mt-24 space-y-5"
     >
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold tracking-tight sm:text-xl">
           {question.answerCount}{" "}
           {question.answerCount === 1
             ? "Answer"
@@ -193,23 +194,35 @@ export default function AnswersSection({
         <Button
           variant="outline"
           size="sm"
+          className="gap-2"
           asChild
         >
           <a href="#write-answer">
+            <SquarePen className="h-4 w-4" />
             Write an answer
           </a>
         </Button>
       </div>
 
       {query.isPending ? (
-        <div
-          className="flex justify-center p-10"
-        >
-          <Loader2
-            aria-label="Loading answers"
-            className="h-6 w-6 animate-spin text-muted-foreground"
-          />
-        </div>
+        <Card aria-busy="true" aria-label="Loading answers">
+          <CardContent className="space-y-4 p-5 motion-safe:animate-pulse">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-full bg-muted" />
+
+              <div className="space-y-2">
+                <div className="h-4 w-32 rounded bg-muted" />
+                <div className="h-3 w-20 rounded bg-muted" />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="h-4 w-full rounded bg-muted" />
+              <div className="h-4 w-4/5 rounded bg-muted" />
+              <div className="h-4 w-2/3 rounded bg-muted" />
+            </div>
+          </CardContent>
+        </Card>
       ) : query.isError && !query.data ? (
         <Card>
           <CardContent className="space-y-3 p-8 text-center">
@@ -230,7 +243,9 @@ export default function AnswersSection({
       ) : !items.length ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 p-8 text-center">
-            <MessageSquare className="h-8 w-8 text-muted-foreground" />
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
+              <MessageSquare className="h-6 w-6 text-primary" />
+            </div>
 
             <h3 className="font-medium">
               No answers yet

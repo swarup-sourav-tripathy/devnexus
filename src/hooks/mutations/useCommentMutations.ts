@@ -22,6 +22,7 @@ export const useCreateComment = () =>
       "answers",
       "feed",
       "bookmarks",
+      "analytics",
     ],
   );
 
@@ -44,6 +45,7 @@ export const useDeleteComment = () =>
       "answers",
       "feed",
       "bookmarks",
+      "analytics",
     ],
   );
 

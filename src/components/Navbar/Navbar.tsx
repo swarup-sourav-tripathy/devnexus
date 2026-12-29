@@ -9,6 +9,7 @@ import {
   Settings,
   LogOut,
   Loader2,
+  FileText,
 } from "lucide-react";
 
 import type { CommunityViewer } from
@@ -16,8 +17,10 @@ import type { CommunityViewer } from
 
 import { Brand } from "@/components/branding/brand";
 import { ModeToggle } from "@/components/mode-toggle";
+
 import GlobalSearch from "./GlobalSearch";
 import NotificationBell from "./NotificationBell";
+
 import {
   DesktopSidebarToggle,
   MobileCommunitySidebar,
@@ -43,9 +46,41 @@ import {
 import { useToast } from "@/components/ui/use-toast";
 import { useAuth } from "@/providers/auth-provider";
 import { getInitials } from "@/helper/getInitials";
+import { cn } from "@/lib/utils";
 
 interface NavbarProps {
   viewer: CommunityViewer;
+}
+
+function ViewerAvatar({
+  viewer,
+  className,
+}: {
+  viewer: CommunityViewer;
+  className?: string;
+}) {
+  return (
+    <Avatar className={cn("h-9 w-9", className)}>
+      {viewer.avatarUrl && (
+        <AvatarImage
+          src={viewer.avatarUrl}
+          alt={viewer.displayName}
+        />
+      )}
+
+      <AvatarFallback
+        className="
+          bg-primary/10 font-semibold
+          text-primary
+        "
+      >
+        {getInitials(
+          viewer.displayName,
+          viewer.username,
+        )}
+      </AvatarFallback>
+    </Avatar>
+  );
 }
 
 export default function Navbar({
@@ -55,11 +90,6 @@ export default function Navbar({
   const { toast } = useToast();
 
   const [loading, setLoading] = useState(false);
-
-  const initials = getInitials(
-    viewer.displayName,
-    viewer.username,
-  );
 
   async function handleLogout() {
     if (loading) return;
@@ -81,30 +111,82 @@ export default function Navbar({
 
   return (
     <header
-      className="sticky top-0 z-40 border-b
-        bg-background/95 backdrop-blur"
+      className="
+        sticky top-0 z-40 border-b
+        bg-background/95
+        supports-[backdrop-filter]:bg-background/85
+        supports-[backdrop-filter]:backdrop-blur-md
+      "
     >
-      <div
-        className="mx-auto flex max-w-screen-2xl flex-wrap
-          items-center justify-between gap-3 px-4 py-3
-          sm:h-16 sm:flex-nowrap sm:px-6 sm:py-0"
+      <a
+        href="#community-main"
+        className="
+          sr-only
+          focus:not-sr-only
+          focus:fixed focus:left-2 focus:top-2
+          focus:z-50 focus:rounded-lg
+          focus:bg-background focus:p-3
+        "
       >
-        <div className="flex min-w-0 items-center gap-2">
+        Skip to content
+      </a>
+
+      <div
+        className="
+          mx-auto grid w-full max-w-[1800px]
+          grid-cols-[minmax(0,1fr)_auto]
+          items-center gap-x-2 gap-y-2
+          px-3 py-2.5
+
+          md:h-16
+          md:grid-cols-[auto_minmax(0,1fr)_auto]
+          md:gap-x-5 md:px-5 md:py-0
+          lg:px-6
+        "
+      >
+        {/* Brand and sidebar controls */}
+        <div className="flex min-w-0 items-center gap-1 sm:gap-2">
           <DesktopSidebarToggle />
 
-          <MobileCommunitySidebar />
+          <MobileCommunitySidebar
+            viewerId={viewer.id}
+          />
 
-          <Brand href="/home" />
+          <Brand
+            href="/home"
+            className="
+              shrink-0
+              [&>span:last-child]:sr-only
+              min-[380px]:[&>span:last-child]:not-sr-only
+            "
+          />
         </div>
 
+        {/* Global search */}
         <div
-          className="order-last w-full sm:order-none
-            sm:mx-6 sm:max-w-lg sm:flex-1"
+          className="
+            col-span-2 col-start-1 row-start-2
+            min-w-0 w-full
+
+            md:col-span-1 md:col-start-2
+            md:row-start-1 md:mx-auto
+            md:max-w-xl
+          "
         >
           <GlobalSearch />
         </div>
 
-        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+        {/* Account controls */}
+        <div
+          className="
+            col-start-2 row-start-1
+            flex shrink-0 items-center
+            justify-end gap-1
+
+            sm:gap-2
+            md:col-start-3
+          "
+        >
           <NotificationBell />
 
           <ModeToggle />
@@ -116,48 +198,49 @@ export default function Navbar({
                 variant="ghost"
                 size="icon"
                 aria-label="Open account menu"
-                className="relative h-10 w-10 rounded-full"
+                className="
+                  h-10 w-10 rounded-full
+                  p-0 transition-colors
+                  hover:bg-primary/10
+                  focus-visible:ring-2
+                  focus-visible:ring-ring
+                "
               >
-                <Avatar className="h-10 w-10">
-                  {viewer.avatarUrl && (
-                    <AvatarImage
-                      src={viewer.avatarUrl}
-                      alt={viewer.displayName}
-                    />
-                  )}
-
-                  <AvatarFallback
-                    className="bg-primary/10
-                      font-semibold text-primary"
-                  >
-                    {initials}
-                  </AvatarFallback>
-                </Avatar>
+                <ViewerAvatar viewer={viewer} />
               </Button>
             </DropdownMenuTrigger>
 
             <DropdownMenuContent
               align="end"
-              sideOffset={8}
-              className="w-64"
+              sideOffset={12}
+              className="
+                w-72
+                max-w-[calc(100vw_-_1rem)]
+                rounded-xl p-1.5
+                shadow-xl
+              "
             >
-              <DropdownMenuLabel>
-                <div className="flex flex-col gap-1">
-                  <p className="truncate font-semibold">
+              <DropdownMenuLabel
+                className="
+                  flex items-center gap-3
+                  px-3 py-3
+                "
+              >
+                <ViewerAvatar
+                  viewer={viewer}
+                  className="h-11 w-11 shrink-0"
+                />
+
+                <div className="min-w-0 space-y-0.5">
+                  <p className="truncate text-sm font-semibold">
                     {viewer.displayName}
                   </p>
 
-                  <p
-                    className="truncate text-xs
-                      font-normal text-muted-foreground"
-                  >
+                  <p className="truncate text-xs font-normal text-muted-foreground">
                     @{viewer.username}
                   </p>
 
-                  <p
-                    className="truncate text-xs
-                      font-normal text-muted-foreground"
-                  >
+                  <p className="truncate text-xs font-normal text-muted-foreground">
                     {viewer.email}
                   </p>
                 </div>
@@ -168,9 +251,9 @@ export default function Navbar({
               <DropdownMenuItem asChild>
                 <Link
                   href="/home"
-                  className="cursor-pointer"
+                  className="cursor-pointer rounded-lg px-3 py-2.5"
                 >
-                  <Home className="mr-2 h-4 w-4" />
+                  <Home className="mr-3 h-4 w-4 text-muted-foreground" />
                   Home
                 </Link>
               </DropdownMenuItem>
@@ -178,18 +261,29 @@ export default function Navbar({
               <DropdownMenuItem asChild>
                 <Link
                   href={`/users/${viewer.id}`}
-                  className="cursor-pointer"
+                  className="cursor-pointer rounded-lg px-3 py-2.5"
                 >
-                  <UserRound className="mr-2 h-4 w-4" />
-
+                  <UserRound className="mr-3 h-4 w-4 text-muted-foreground" />
                   My profile
                 </Link>
               </DropdownMenuItem>
 
               <DropdownMenuItem asChild>
-                <Link href="/settings">
-                  <Settings className="mr-2 h-4 w-4" />
+                <Link
+                  href="/my-content"
+                  className="cursor-pointer rounded-lg px-3 py-2.5"
+                >
+                  <FileText className="mr-3 h-4 w-4 text-muted-foreground" />
+                  My content
+                </Link>
+              </DropdownMenuItem>
 
+              <DropdownMenuItem asChild>
+                <Link
+                  href="/settings"
+                  className="cursor-pointer rounded-lg px-3 py-2.5"
+                >
+                  <Settings className="mr-3 h-4 w-4 text-muted-foreground" />
                   Settings
                 </Link>
               </DropdownMenuItem>
@@ -202,18 +296,23 @@ export default function Navbar({
                   event.preventDefault();
                   void handleLogout();
                 }}
-                className="cursor-pointer text-destructive
-                  focus:text-destructive"
+                className="
+                  cursor-pointer rounded-lg
+                  px-3 py-2.5
+                  text-destructive
+                  focus:bg-destructive/10
+                  focus:text-destructive
+                "
               >
                 {loading ? (
-                  <Loader2
-                    className="mr-2 h-4 w-4 animate-spin"
-                  />
+                  <Loader2 className="mr-3 h-4 w-4 animate-spin" />
                 ) : (
-                  <LogOut className="mr-2 h-4 w-4" />
+                  <LogOut className="mr-3 h-4 w-4" />
                 )}
 
-                {loading ? "Signing out..." : "Sign out"}
+                {loading
+                  ? "Signing out..."
+                  : "Sign out"}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

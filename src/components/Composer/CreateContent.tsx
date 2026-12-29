@@ -90,6 +90,7 @@ import {
 
 import { cn } from "@/lib/utils";
 import { rememberPublishedItem } from "@/lib/published-feed";
+import { mergeContentTags } from "@/lib/hashtags";
 
 import { useUIStore } from "@/store/ui.store";
 
@@ -159,7 +160,7 @@ function getEditValues(
       document ??
       plainTextToDocument(description),
 
-    tags: [...content.tags],
+    tags: [...(content.manualTags ?? content.tags)],
   };
 }
 
@@ -278,6 +279,16 @@ function ComposerForm({
     name: "tags",
   }) ?? [];
 
+  const descriptionDocument = useWatch({
+    control: form.control,
+    name: "descriptionDocument",
+  });
+
+  const visibleTags = mergeContentTags(
+    tags,
+    descriptionDocument,
+  );
+
   const { errors, isSubmitting } =
     form.formState;
 
@@ -367,15 +378,20 @@ function ComposerForm({
       return;
     }
 
+    const next = [...tags, tag];
+
     if (
-      tags.length >=
-      VALIDATION_LIMITS.questionTags
+      mergeContentTags(
+        next,
+        descriptionDocument,
+      ).length > VALIDATION_LIMITS.questionTags
     ) {
-      setTagError("Maximum tag limit reached");
+      setTagError(
+        `You can add at most ${VALIDATION_LIMITS.questionTags} tags.`,
+      );
+
       return;
     }
-
-    const next = [...tags, tag];
 
     form.setValue("tags", next, {
       shouldDirty: true,
@@ -780,7 +796,7 @@ function ComposerForm({
             </div>
 
             <div className="flex flex-wrap gap-2">
-              {tags.map((tag) => (
+              {visibleTags.map((tag) => (
                 <span
                   key={tag}
                   className="
@@ -791,26 +807,24 @@ function ComposerForm({
                 >
                   #{tag}
 
-                  <button
-                    type="button"
-                    disabled={pending}
-                    onClick={() => removeTag(tag)}
-                    aria-label={`Remove ${tag}`}
-                    className="rounded-sm hover:text-destructive"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
+                    {tags.includes(tag) && (
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() => removeTag(tag)}
+                        aria-label={`Remove ${tag}`}
+                        className="rounded-sm hover:text-destructive"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                 </span>
               ))}
             </div>
 
             <p className="text-xs text-muted-foreground">
-              {tags.length} /{" "}
+              {visibleTags.length} /{" "}
               {VALIDATION_LIMITS.questionTags} tags.
-              {contentType === "doubt"
-                ? " At least one tag is required."
-                : " Tags are optional."}
-              {" "}Press Enter or Add to confirm.
             </p>
 
             {(tagError || tagsErrorMessage) && (

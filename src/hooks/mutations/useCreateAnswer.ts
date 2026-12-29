@@ -11,4 +11,5 @@ export const useCreateAnswer = () =>
     "feed",
     "profiles",
     "search",
+    "analytics",
   ]);

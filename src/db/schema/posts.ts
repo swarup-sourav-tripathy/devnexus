@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   check,
+  boolean,
   index,
   integer,
   jsonb,
@@ -101,6 +102,9 @@ export const posts = pgTable(
 export const postTags = pgTable(
   "post_tags",
   {
+    manual: boolean("manual")
+      .default(true)
+      .notNull(),
     postId: uuid("post_id")
       .notNull()
       .references(() => posts.id, {

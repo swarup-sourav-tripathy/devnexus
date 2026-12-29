@@ -261,7 +261,12 @@ export default function EditProfileForm({
         onSubmit={handleSubmit}
         className="space-y-6"
       >
-        <div className="space-y-6 rounded-xl border bg-card p-5 sm:p-7">
+        <div className="space-y-5">
+          <section className="space-y-5 rounded-xl border bg-card p-5 sm:p-7">
+            <h2 className="text-base font-semibold">
+              Public profile
+            </h2>
+
           <div className="flex items-center gap-4">
             <ProfileAvatar
               profile={profile}
@@ -339,7 +344,12 @@ export default function EditProfileForm({
             </p>
           </div>
 
-          <div className="space-y-4 border-t pt-6">
+          </section>
+
+          <section
+            id="technology-interests"
+            className="scroll-mt-24 space-y-4 rounded-xl border bg-card p-5 sm:p-7"
+          >
             <h2 className="font-semibold">
               Technology interests
             </h2>
@@ -352,7 +362,7 @@ export default function EditProfileForm({
             <div className="flex gap-2">
               <Input
                 aria-label="Technology interest"
-                placeholder="e.g. next.js, python, redis"
+                placeholder="e.g. next.js"
                 value={tagText}
                 maxLength={35}
                 disabled={pending}
@@ -420,9 +430,9 @@ export default function EditProfileForm({
             <p className="text-xs text-muted-foreground">
               {tags.length} / {VALIDATION_LIMITS.profileTags} interests
             </p>
-          </div>
+          </section>
 
-          <div className="space-y-4 border-t pt-6">
+          <section className="space-y-4 rounded-xl border bg-card p-5 sm:p-7">
             <h2 className="font-semibold">
               Social links
             </h2>
@@ -451,12 +461,12 @@ export default function EditProfileForm({
                 />
               </div>
             ))}
-          </div>
+          </section>
 
           {error && (
             <p
               role="alert"
-              className="text-sm text-destructive"
+              className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive"
             >
               {error}
             </p>

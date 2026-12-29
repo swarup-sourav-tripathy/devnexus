@@ -46,6 +46,7 @@ export const useDeleteQuestion = () =>
       "search",
       "bookmarks",
       "profiles",
+      "analytics",
     ],
     true,
     async (_, id, client, userId) => {
