@@ -352,7 +352,7 @@ export default function CommunityFeed({
                     text-xs text-muted-foreground
                   "
                 >
-                  Couldn't refresh the feed.
+                  Couldn&apos;t refresh the feed.
                   Showing available content.
 
                   <Button

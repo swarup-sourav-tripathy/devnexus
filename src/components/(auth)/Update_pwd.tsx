@@ -153,7 +153,7 @@ export default function UpdatePwd() {
         {completedMessage ? (
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              We couldn't confirm sign-out from all sessions.
+              We couldn&apos;t confirm sign-out from all sessions.
               You can still sign out from this browser.
             </p>
 

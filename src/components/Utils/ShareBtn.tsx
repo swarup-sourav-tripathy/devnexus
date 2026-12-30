@@ -1,6 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import dynamic from "next/dynamic";
 
 import {
@@ -27,6 +31,21 @@ interface ShareBtnProps {
   description: string;
 }
 
+function subscribeToShareSupport() {
+  return () => {};
+}
+
+function getShareSupport() {
+  return (
+    typeof navigator !== "undefined" &&
+    typeof navigator.share === "function"
+  );
+}
+
+function getServerShareSupport() {
+  return false;
+}
+
 export default function ShareBtn({
   url,
   title,
@@ -35,11 +54,11 @@ export default function ShareBtn({
   const { toast } = useToast();
 
   const [copied, setCopied] = useState(false);
-  const [canShare, setCanShare] = useState(false);
-
-  useEffect(() => {
-    setCanShare(typeof navigator.share === "function");
-  }, []);
+  const canShare = useSyncExternalStore(
+    subscribeToShareSupport,
+    getShareSupport,
+    getServerShareSupport,
+  );
 
   useEffect(() => {
     if (!copied) return;

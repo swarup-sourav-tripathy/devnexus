@@ -215,7 +215,7 @@ function SignInForm() {
         </SubmitButton>
 
         <p className="text-center text-sm text-muted-foreground">
-          Haven't verified your email?{" "}
+          Haven&apos;t verified your email?{" "}
           <Link
             href="/verify-email"
             onClick={() =>

@@ -1,30 +1,39 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
+import { useSyncExternalStore } from "react";
 import { useDraftStore } from "@/store/draft.store";
 
+function subscribe(onStoreChange: () => void) {
+  const persist = useDraftStore.persist;
+
+  if (!persist) {
+    return () => {};
+  }
+
+  const unsubscribeHydrate =
+    persist.onHydrate(onStoreChange);
+
+  const unsubscribeFinish =
+    persist.onFinishHydration(onStoreChange);
+
+  return () => {
+    unsubscribeHydrate();
+    unsubscribeFinish();
+  };
+}
+
+function getSnapshot() {
+  return useDraftStore.persist?.hasHydrated() ?? true;
+}
+
+function getServerSnapshot() {
+  return false;
+}
+
 export function useDraftHydrated() {
-  const [hydrated, setHydrated] =
-    useState(false);
-
-  useEffect(() => {
-    const persist = useDraftStore.persist;
-
-    if (!persist) {
-      setHydrated(true);
-      return;
-    }
-
-    const unsubscribe =
-      persist.onFinishHydration(() => {
-        setHydrated(true);
-      });
-
-    setHydrated(persist.hasHydrated());
-
-    return unsubscribe;
-  }, []);
-
-  return hydrated;
+  return useSyncExternalStore(
+    subscribe,
+    getSnapshot,
+    getServerSnapshot,
+  );
 }

@@ -626,7 +626,9 @@ function ComposerForm({
       )}
 
       <form
-        onSubmit={form.handleSubmit(onSubmit)}
+        onSubmit={(event) => {
+          void form.handleSubmit(onSubmit)(event);
+        }}
         className="mt-8 space-y-7"
       >
         {/* Content type */}
