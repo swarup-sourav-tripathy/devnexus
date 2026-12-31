@@ -43,7 +43,7 @@ const markTypeSchema = z.enum([
 const rawMarkSchema = z
   .object({
     type: markTypeSchema,
-    attrs: z.record(z.unknown()).optional(),
+      attrs: z.record(z.string(), z.unknown()).optional(),
   })
   .strict();
 
@@ -51,7 +51,7 @@ const rawNodeSchema = z
   .object({
     type: nodeTypeSchema,
 
-    attrs: z.record(z.unknown()).optional(),
+      attrs: z.record(z.string(), z.unknown()).optional(),
 
     text: z.string().optional(),
 

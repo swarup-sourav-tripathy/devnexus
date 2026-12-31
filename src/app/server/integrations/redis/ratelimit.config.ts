@@ -91,6 +91,14 @@ export const RATE_LIMIT_POLICIES = {
     limit: 30,
     window: "1 m",
   },
+  chatToken: {
+    limit: 10,
+    window: "1 m",
+  },
+  chatConversationCreate: {
+    limit: 5,
+    window: "1 m",
+  },
 } as const;
 
 export type RateLimitPolicy =

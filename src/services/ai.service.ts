@@ -144,7 +144,12 @@ async function stream<T>(
       }
     },
   });
-  if (!response.headers["content-type"]?.includes("application/x-ndjson")) {
+  const contentType = response.headers["content-type"];
+
+  if (
+    typeof contentType !== "string" ||
+    !contentType.includes("application/x-ndjson")
+  ) {
     throw new Error("Expected an NDJSON stream");
   }
   if (parseError) throw parseError;

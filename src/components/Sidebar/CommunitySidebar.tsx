@@ -44,6 +44,7 @@ import {
 
 import { Brand } from "@/components/branding/brand";
 import { cn } from "@/lib/utils";
+import { useChat } from "@/providers/chat-provider";
 
 interface NavigationLinksProps {
   viewerId: string;
@@ -60,6 +61,12 @@ function NavigationLinks({
 }: NavigationLinksProps) {
   const pathname = usePathname();
   const reduceMotion = useReducedMotion();
+  const chat = useChat();
+
+  const unreadCount =
+    chat.userId === viewerId
+      ? chat.unreadCount
+      : 0;
 
   const groups = getCommunityMenuList(
     pathname,
@@ -101,6 +108,9 @@ function NavigationLinks({
                 <ul className="space-y-1">
                   {group.menus.map((menu) => {
                     const Icon = menu.icon;
+                    const showUnread =
+                      menu.href === "/messages" &&
+                      unreadCount > 0;
 
                     return (
                       <li key={menu.href}>
@@ -189,6 +199,22 @@ function NavigationLinks({
                               {!collapsed && (
                                 <span className="min-w-0 truncate pr-2">
                                   {menu.label}
+                                </span>
+                              )}
+
+                              {showUnread && (
+                                <span
+                                  aria-label={`${unreadCount} unread messages`}
+                                  className={cn(
+                                    "flex min-w-5 items-center justify-center",
+                                    "rounded-full bg-primary px-1.5 py-0.5",
+                                    "text-[10px] font-semibold text-primary-foreground",
+                                    collapsed
+                                      ? "absolute right-0.5 top-0.5"
+                                      : "ml-auto mr-2",
+                                  )}
+                                >
+                                  {unreadCount > 99 ? "99+" : unreadCount}
                                 </span>
                               )}
                             </Link>

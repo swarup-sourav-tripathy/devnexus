@@ -7,6 +7,7 @@ import {
   FileText,
   UserRound,
   Settings,
+  MessageCircle,
   type LucideIcon,
 } from "lucide-react";
 
@@ -102,6 +103,15 @@ export function getCommunityMenuList(
           label: "My content",
           active: pathname === "/my-content",
           icon: FileText,
+        },
+
+        {
+          href: "/messages",
+          label: "Messages",
+          active:
+            pathname === "/messages" ||
+            pathname.startsWith("/messages/"),
+          icon: MessageCircle,
         },
 
         {

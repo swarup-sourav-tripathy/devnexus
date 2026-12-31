@@ -24,6 +24,8 @@ import {
 import { httpUrlSchema } from "@/validation/common.validation";
 import { ApiError } from "@/lib/api-client";
 
+import ProfileChatAction from "@/components/Chat/ProfileChatAction";
+
 import ProfileAvatar from "./ProfileAvatar";
 import FollowButton from "./FollowButton";
 import ProfileContent from "./ProfileContent";
@@ -203,10 +205,14 @@ export default function ProfileDetail({
                   </Link>
                 </Button>
               ) : (
-                <FollowButton
-                  profileId={profile.id}
-                  following={profile.viewerFollowing}
-                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <ProfileChatAction recipientId={profile.id} />
+
+                  <FollowButton
+                    profileId={profile.id}
+                    following={profile.viewerFollowing}
+                  />
+                </div>
               )}
             </div>
           </div>

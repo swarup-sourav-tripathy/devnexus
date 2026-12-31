@@ -6,6 +6,7 @@ import { PrimeReactProvider } from "primereact/api";
 import { ThemeProvider } from "./theme-provider";
 import { QueryProvider } from "./query-provider";
 import { AuthProvider } from "./auth-provider";
+import { ChatProvider } from "./chat-provider";
 
 export function AppProviders({
   children,
@@ -22,7 +23,9 @@ export function AppProviders({
       >
         <QueryProvider>
           <AuthProvider>
-            {children}
+            <ChatProvider>
+              {children}
+            </ChatProvider>
           </AuthProvider>
         </QueryProvider>
       </ThemeProvider>
